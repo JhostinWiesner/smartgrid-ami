@@ -1,0 +1,9 @@
+codigo,texto,categoria,prioridad,estado,texto_dataset
+FUSIBLE_PRIMARIO_FUNDIDO,Fusible primario fundido,TECNICO,Alta,CORTE,fusible primario fundido
+SOBRECARGA_TERMICA_TRANSFORMADOR,Sobrecarga térmica en transformador,TECNICO,Media,ADVERTENCIA,sobrecarga térmica en transformador
+ACEITE_DIELECTRICO_DEGRADADO,Aceite dieléctrico degradado,TECNICO,Media,ADVERTENCIA,
+DERIVACION_CLANDESTINA_BYPASS,Sospecha de derivación clandestina / bypass,FRAUDE,Alta,SOSPECHA_FRAUDE,sospecha derivación clandestina / bypass
+DERIVACION_NO_AUTORIZADA_ACOMETIDA,Derivación no autorizada en acometida,FRAUDE,Alta,SOSPECHA_FRAUDE,derivación no autorizada en acometida
+ACOMETIDA_INDUSTRIAL_INTERVENIDA,Gran acometida industrial intervenida,FRAUDE,Crítica,SOSPECHA_FRAUDE,gran acometida industrial intervenida
+SELLO_ROTO_BORNERA_MANIPULADA,Sello roto / bornera manipulada,FRAUDE,Crítica,SOSPECHA_FRAUDE,sello roto / bornera manipulada
+ADULTERACION_BORNERA_COMERCIAL,Adulteración de bornera comercial,FRAUDE,Alta,SOSPECHA_FRAUDE,adulteración bornera comercial

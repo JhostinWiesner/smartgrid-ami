@@ -20,7 +20,7 @@ transporte**: HTTP/JSON hoy; el mismo cuerpo puede viajar por Kafka o Ice. Versi
 | `voltajeRms` | number | Voltaje RMS (V) |
 | `potenciaActivaKw` | number | Potencia activa (kW) |
 | `energiaAcumuladaKwh` | number | Energía acumulada (kWh), creciente |
-| `codigoEvento` | string | `NORMAL`, `VOLTAGE_SAG`, `OVERLOAD`, `LAST_GASP`, `TAMPER_ALARM` (extensible por configuración) |
+| `codigoEvento` | string | `NORMAL`, `VOLTAGE_SAG`, `OVERLOAD`, `LAST_GASP`, `TAMPER_ALARM`; extensible por configuración (ADR 0008). Un código no configurado **no** rechaza el datagrama |
 | `emitidoEn` | string ISO-8601 UTC | Instante de emisión por el origen (para medir latencia) |
 
 ```json
@@ -48,18 +48,34 @@ transporte**: HTTP/JSON hoy; el mismo cuerpo puede viajar por Kafka o Ice. Versi
 `datagramas` no vacío. El tamaño máximo lo fija el backend (por defecto 1000).
 
 ## Reporte de campo
-Enviado por terminales de campo de las cuadrillas (tipos de `eventos_cuadrillas.csv`).
+Enviado por la terminal de campo de una cuadrilla. **No lleva texto libre ni prioridad** (R1): envía un
+código de un catálogo cerrado y parametrizado (`eventos-campo.csv`, ADR 0008); el sistema asigna
+categoría, prioridad y efecto sobre el estado. El `estado_atencion` del CSV de cuadrillas no se usa
+(el ciclo de vida de alarmas está fuera del alcance: solo R4 y R7).
+
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `id` | UUID | Identificador del reporte (idempotencia) |
-| `cuadrillaId` | string | Código de cuadrilla (en el CSV figura como `tecnico_id`) |
+| `id` | UUID | Lo genera el emisor; base de la idempotencia |
+| `cuadrillaId` | string | Código de cuadrilla (`CUAD-0x`; en el CSV figura como `tecnico_id`) |
 | `transformadorId` | string | `T-xxx` |
-| `medidorId` | string \| null | Medidor involucrado, si aplica |
-| `tipoEvento` | string | Tipo de evento reportado |
-| `prioridad` | string | Prioridad |
-| `estadoAtencion` | string | Estado de la atención |
-| `fechaHora` | string ISO-8601 UTC | Instante del evento |
+| `medidorId` | string \| ausente | Medidor involucrado, si aplica |
+| `tipoEventoCampo` | string | Código del catálogo (ver abajo) |
+| `ocurridoEn` | string ISO-8601 UTC | Instante en que ocurrió el evento |
 | `emitidoEn` | string ISO-8601 UTC | Instante de emisión |
+| `referenciaExterna` | string \| ausente | Opcional: `id_reporte` del CSV cuando el simulador reproduce el dataset |
+
+Catálogo inicial (configuración, no código): código → categoría, prioridad, estado resultante.
+
+| Código | Categoría | Prioridad | Estado |
+|---|---|---|---|
+| `FUSIBLE_PRIMARIO_FUNDIDO` | técnico | Alta | CORTE |
+| `SOBRECARGA_TERMICA_TRANSFORMADOR` | técnico | Media | ADVERTENCIA |
+| `ACEITE_DIELECTRICO_DEGRADADO` | técnico | Media | ADVERTENCIA |
+| `DERIVACION_CLANDESTINA_BYPASS` | fraude | Alta | SOSPECHA_FRAUDE |
+| `DERIVACION_NO_AUTORIZADA_ACOMETIDA` | fraude | Alta | SOSPECHA_FRAUDE |
+| `ACOMETIDA_INDUSTRIAL_INTERVENIDA` | fraude | Crítica | SOSPECHA_FRAUDE |
+| `SELLO_ROTO_BORNERA_MANIPULADA` | fraude | Crítica | SOSPECHA_FRAUDE |
+| `ADULTERACION_BORNERA_COMERCIAL` | fraude | Alta | SOSPECHA_FRAUDE |
 
 ```json
 {
@@ -67,15 +83,14 @@ Enviado por terminales de campo de las cuadrillas (tipos de `eventos_cuadrillas.
   "cuadrillaId": "CUAD-03",
   "transformadorId": "T-101",
   "medidorId": "SM-0002",
-  "tipoEvento": "fusible primario fundido",
-  "prioridad": "Alta",
-  "estadoAtencion": "NORMALIZADO",
-  "fechaHora": "2025-01-14T09:30:00Z",
-  "emitidoEn": "2025-01-14T09:30:02Z"
+  "tipoEventoCampo": "FUSIBLE_PRIMARIO_FUNDIDO",
+  "ocurridoEn": "2025-01-14T09:30:00Z",
+  "emitidoEn": "2025-01-14T09:30:02Z",
+  "referenciaExterna": "REP-2025-0104"
 }
 ```
-`tipoEvento` es texto libre (los del CSV); `fechaHora` del CSV no trae zona y se interpreta como UTC.
-El `id` UUID lo genera el emisor; `id_reporte` del CSV (p. ej. `REP-2025-0104`) no se transmite.
+El `fecha_hora` del CSV no trae zona y se interpreta como UTC. Un `tipoEventoCampo` fuera del catálogo
+se rechaza (a diferencia del código de evento de un datagrama, que nunca se rechaza).
 
 ## Endpoints
 ### `POST /api/v1/datagramas/lote`
@@ -90,10 +105,11 @@ Respuesta `200 OK`:
   "rechazados": [ { "id": "id4", "motivo": "medidorId desconocido" } ]
 }
 ```
-- **aceptado**: válido y registrado por primera vez.
+- **aceptado**: válido y registrado por primera vez (incluye códigos de evento desconocidos: se
+  persiste la lectura, se registra `CODIGO_DESCONOCIDO` con prioridad Media y no cambia el estado).
 - **duplicado**: `id` ya recibido; se ignora sin error (idempotencia, entrega at-least-once). El emisor
   debe tratarlo como confirmado.
-- **rechazado**: inválido (campo faltante, dispositivo/transformador desconocido, formato) y no se
+- **rechazado**: inválido (campo faltante, dispositivo/transformador inexistente, formato) y no se
   reintenta. Un datagrama sin `id` legible se informa con `id: null`.
 
 Errores del lote completo: `400` (JSON inválido o lote vacío/demasiado grande), `503` (no disponible;
@@ -110,3 +126,5 @@ como arriba.
 ## Reglas
 - Confirmación del emisor = estar en `aceptados` o `duplicados`; solo entonces sale de la outbox.
 - El estado de un dispositivo es el de su último datagrama (ADR 0008).
+- Los dispositivos se validan contra la topología tal cual (sin normalizar ids); ver
+  [calidad-datos.md](calidad-datos.md).

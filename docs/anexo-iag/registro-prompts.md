@@ -145,3 +145,60 @@ dispositivo (primero los 640 medidores, después los 80 macromedidores) y luego 
 ## Cierre de la Fase 0 — 2026-11-24
 Resultado: estructura multimódulo, wrapper Gradle 8.14.3, AGENTS.md/CLAUDE.md, `.claude/settings.json`,
 contrato, ADR 0000–0014, `arquitectura.md` y CI. `./gradlew build` en verde con JDK 17.
+
+## 2026-11-24 — Respuestas a los pendientes de la Fase 0 (inicio de la Fase 1)
+
+````text
+1. Reportes de campo: el terminal NO envía texto libre ni prioridad (R1: eventos parametrizados); envía un
+   código de un catálogo cerrado y el sistema asigna categoría, prioridad y efecto sobre el estado. Catálogo
+   en configuración (mismo mecanismo del ADR 0008) con 8 códigos: FUSIBLE_PRIMARIO_FUNDIDO (técnico, Alta,
+   CORTE), SOBRECARGA_TERMICA_TRANSFORMADOR (técnico, Media, ADVERTENCIA), ACEITE_DIELECTRICO_DEGRADADO
+   (técnico, Media, ADVERTENCIA), DERIVACION_CLANDESTINA_BYPASS, DERIVACION_NO_AUTORIZADA_ACOMETIDA,
+   ACOMETIDA_INDUSTRIAL_INTERVENIDA (Crítica), SELLO_ROTO_BORNERA_MANIPULADA (Crítica),
+   ADULTERACION_BORNERA_COMERCIAL (fraude, SOSPECHA_FRAUDE). Texto legible por código. Contrato del reporte:
+   id, cuadrillaId, transformadorId, medidorId (opcional), tipoEventoCampo, ocurridoEn, emitidoEn,
+   referenciaExterna (opcional). estado_atencion no se usa.
+2. MACRO-T101: no modificar el CSV; el cargador de eventos_cuadrillas.csv normaliza MACRO-T<n> a
+   MACRO-T-<n> con advertencia; documentar en docs/ (calidad de datos); la ingesta sigue rechazando
+   dispositivos inexistentes (caso de prueba con el id sin normalizar).
+3. Código de evento desconocido: no se rechaza; se persiste la lectura, se registra CODIGO_DESCONOCIDO con
+   prioridad Media, no cambia el estado y se incrementa una métrica. Registrar en el ADR 0008.
+4. README sin lista de ADR; docs/adr/README.md con la tabla índice (única fuente), enlazado desde README y
+   AGENTS.md.
+Fase 1: agregar prueba de críticos (T-102, T-115, T-205, T-308, T-412; 42 meses en ALTO RIESGO; 4 circuitos
+críticos). Trabajar en la rama feat/comun, con PR hacia main.
+````
+
+## 2026-11-24 — Corrección de la regla de energía (Fase 1)
+
+Contexto: la regla del acumulado dio hasta 0.51 kWh de diferencia frente a la referencia (informe del agente).
+
+````text
+Resolví la discrepancia. La referencia NO usa el acumulado: integra la potencia. Con todas las lecturas de
+enero de T-101, Σ potencia_activa_kw × 30 s da 30582.36 kWh en el macromedidor (exacto) y 29516.11 en los
+medidores (0.01 de diferencia, por suma en coma flotante en awk).
+1. ADR 0006: energía mensual = Σ potencia_activa_kw × 30 s = Σ potencia / 120 (kWh). Registrar el acumulado
+   como alternativa descartada, con la evidencia.
+2. Suma exacta en vatios enteros (long) y conversión a kWh al final con BigDecimal /120000, HALF_UP a 2
+   decimales. Probar si se redondea cada dispositivo antes de sumar o solo el total; quedarse con la variante
+   que reproduzca las 960 filas.
+3. Nueva muestra data/muestras/potencia_mensual.csv (meter_id, transformer_id, mes, suma_potencia_w,
+   lecturas). Las pruebas de referencia la usan; lecturas_inicio_mes.csv puede quedar como prueba de coherencia.
+4. Tolerancia: energías y porcentaje ±0.01, clasificación 960/960, críticos exactos. Reportar filas fuera.
+5. Prueba unitaria de la integración con una serie sintética.
+6. Simulador (Fase 2): el acumulado emitido debe ser la integral de la potencia emitida.
+Decisiones: mes con dispositivos incompletos: calcularlo y marcarlo incompleto (no omitirlo). Energía
+inyectada cero: no lanzar excepción; marcar sin_datos_macromedidor y continuar. Clasificación sobre el
+porcentaje redondeado, UUID determinista desde id_reporte y columna texto_dataset: de acuerdo (agregar
+texto_dataset al ADR 0008). Luego cerrar la Fase 1 en el registro del Anexo IAG.
+````
+
+## Cierre de la Fase 1 — 2026-11-24
+Resultado: módulo `comun` con modelo, topología, reglas de estado y catálogo de campo en configuración,
+integración exacta de potencia (`AcumuladorPotencia`, `EnergiaMensual`), balance con marcas de calidad
+(`CalidadDatos`), clasificación y críticos. 37 pruebas en verde: T-101 (energía inyectada exacta 30582.36),
+las 960 filas dentro de ±0.01 frente a la referencia con clasificación 960/960, críticos T-102, T-115, T-205,
+T-308 y T-412 (42 meses; 4 circuitos críticos), estados y casos de datos incompletos.
+Variante de redondeo adoptada: todo desde vatios exactos y redondeo solo al final (ADR 0006).
+Ajuste propio del agente: la prueba de coherencia acumulado/integral usa tolerancia de 1 kWh (máximo
+observado 0.51 kWh en MACRO-T-217, junio), por el redondeo a 2 decimales del acumulado.

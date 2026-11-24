@@ -37,26 +37,12 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 
 ## Documentación
 - Contrato: [docs/contrato-datagrama.md](docs/contrato-datagrama.md) · Arquitectura: [docs/arquitectura.md](docs/arquitectura.md)
-- ADR (plantilla [0000](docs/adr/0000-plantilla.md)):
-  [0001 Java 17/Gradle](docs/adr/0001-java17-gradle-multimodulo.md) ·
-  [0002 Spring en backends](docs/adr/0002-spring-boot-en-backends.md) ·
-  [0003 Módulo comun](docs/adr/0003-modulo-comun.md) ·
-  [0004 Dataset fuera del repo](docs/adr/0004-dataset-fuera-del-repositorio.md) ·
-  [0005 Tiempo UTC](docs/adr/0005-tiempo-utc.md) ·
-  [0006 Energía mensual](docs/adr/0006-metodo-energia-mensual.md) ·
-  [0007 Umbral 10 % y críticos](docs/adr/0007-umbral-y-criticos.md) ·
-  [0008 Códigos y estados](docs/adr/0008-codigos-evento-y-estados.md) ·
-  [0009 Monolito síncrono](docs/adr/0009-monolito-sincrono-polling.md) ·
-  [0010 JDBC/COPY/Flyway](docs/adr/0010-persistencia-jdbc-copy-flyway.md) ·
-  [0011 Kafka](docs/adr/0011-kafka-arquitectura-distribuida.md) ·
-  [0012 Experimentos](docs/adr/0012-dispositivos-sinteticos-y-precarga.md) ·
-  [0013 PersistenceAPI](docs/adr/0013-persistenceapi-limite-conocido.md) ·
-  [0014 Resultados R7 a la COD](docs/adr/0014-resultados-r7-hacia-cod.md)
+- Decisiones: [índice de ADR](docs/adr/README.md) (única fuente del listado) · [Calidad de datos](docs/calidad-datos.md)
 
 ## Estado actual (actualizar en cada PR)
 | Módulo | Estado | Responsable | Notas |
 |---|---|---|---|
-| comun | Esqueleto (Fase 0) | JhostinWiesner | Fase 1: modelo, estado, balance |
+| comun | Fase 1 completa (37 pruebas en verde) | JhostinWiesner | Rama feat/comun; energía por integral de potencia (ADR 0006) |
 | simulador-ami | Esqueleto (Fase 0) | JhostinWiesner | Fase 2: generador de carga |
 | monolito-base | Placeholder | Por asignar | Compila; sin implementar |
 | arquitectura-distribuida | Placeholder | Por asignar | Compila; sin implementar |
