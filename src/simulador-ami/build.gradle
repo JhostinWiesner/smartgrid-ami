@@ -1,0 +1,6 @@
+plugins { id 'application' }
+
+application {
+    mainClass = 'co.edu.smartgrid.simulador.Main'
+}
+// Dependencias (Jackson, comun) se agregan en la Fase 2.

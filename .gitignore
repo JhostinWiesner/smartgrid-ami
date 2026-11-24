@@ -1,0 +1,11 @@
+build/
+.gradle/
+.idea/
+*.iml
+out/
+**/telemetria*.csv
+# Salidas del simulador
+outbox/
+**/outbox/
+registro-emitidos*.csv
+simulador-salida/

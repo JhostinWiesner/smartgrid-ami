@@ -1,0 +1,6 @@
+rootProject.name = 'smartgrid-ami'
+
+['comun', 'simulador-ami', 'monolito-base', 'arquitectura-distribuida'].each { m ->
+    include m
+    project(":${m}").projectDir = file("src/${m}")
+}

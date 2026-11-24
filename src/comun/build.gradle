@@ -1,0 +1,2 @@
+plugins { id 'java-library' }
+// Dependencias (JUnit 5, AssertJ, Commons CSV) se agregan en la Fase 1.
