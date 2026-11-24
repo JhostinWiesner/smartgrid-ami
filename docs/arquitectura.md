@@ -189,13 +189,14 @@ una sola máquina).
 - Topología, referencia y muestras en `data/` (ver [calidad-datos.md](calidad-datos.md)).
 - La telemetría completa (47 GB) está fuera del repositorio (ADR 0004).
 - Tiempo en UTC; presentación en America/Bogota (ADR 0005).
-- Esquema de base de datos: **(pendiente)**, ver abajo.
+- Esquema de base de datos (ADR [0015](adr/0015-esquema-base-de-datos.md)): esquemas `catalogo`, `operacion`
+  y `analitica`; migraciones únicas en `comun`; una base por backend en Docker con la misma
+  configuración (`docker/postgres/postgresql.conf`).
 
 ## 9. Decisiones abiertas
 
 | Tema | Qué falta | Bloquea |
 |---|---|---|
 | Broker: Kafka o ZeroC Ice | Cerrar el ADR 0011 | Distribuido |
-| Esquema de base de datos | Tablas de lecturas, eventos, estado y catálogo; idealmente el mismo esquema lógico en ambos backends (el distribuido lo particiona), para que la precarga y el E5 sean comparables | Ambos backends |
 | Cambios del diagrama de despliegue (⚠) | Multiplicidad, broker replicado con ack, Observer por tópico con filtro de zona, interfaz de R7 hacia la COD, protocolos reales, FieldTerminal con Outbox | Informe (Fase 3) |
 | Reparto del trabajo | Responsables en la tabla "Estado actual" de [AGENTS.md](../AGENTS.md) | Ambos backends |

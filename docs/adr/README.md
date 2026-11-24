@@ -18,3 +18,4 @@
 | 0012 | [Dispositivos sintéticos para ráfagas y precarga del año con medición aparte](0012-dispositivos-sinteticos-y-precarga.md) | Aceptado |
 | 0013 | [Trade-off aceptado: PersistenceAPI como límite conocido](0013-persistenceapi-limite-conocido.md) | Aceptado |
 | 0014 | [Resultados de R7 expuestos hacia la COD](0014-resultados-r7-hacia-cod.md) | Aceptado |
+| 0015 | [Esquema de base de datos compartido](0015-esquema-base-de-datos.md) | Aceptado |
