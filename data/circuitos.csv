@@ -1,0 +1,5 @@
+circuit_id,nombre,subestacion_id,zona,tension_nominal_kv
+MT-01,Circuito MT-01 Norte 13.2kV,SUB-MUNICIPAL-01,Comuna 2 (Granada / Santa Mónica),13.2
+MT-02,Circuito MT-02 Sur 13.2kV,SUB-MUNICIPAL-01,Comuna 22 (Ciudad Jardín / Pance),13.2
+MT-03,Circuito MT-03 Oeste 13.2kV,SUB-MUNICIPAL-01,Comuna 3 (San Antonio / El Peñón),13.2
+MT-04,Circuito MT-04 Oriente 13.2kV,SUB-MUNICIPAL-01,Comuna 8 (Industrial / Salomia),13.2

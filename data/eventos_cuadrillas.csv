@@ -1,0 +1,8 @@
+id_reporte,fecha_hora,tecnico_id,transformer_id,meter_id,tipo_evento,prioridad,estado_atencion
+REP-2025-0104,2025-01-14 09:30:00,CUAD-03,T-101,SM-0002,fusible primario fundido,Alta,NORMALIZADO
+REP-2025-0211,2025-02-18 14:15:00,CUAD-01,T-412,SM-0504,gran acometida industrial intervenida,Crítica,EN_SEGUIMIENTO
+REP-2025-0322,2025-03-20 11:00:00,CUAD-05,T-102,SM-0010,sospecha derivación clandestina / bypass,Alta,EN_SEGUIMIENTO
+REP-2025-0415,2025-04-12 10:20:00,CUAD-02,T-308,SM-0348,derivación no autorizada en acometida,Alta,EN_INSPECCION
+REP-2025-0605,2025-06-02 08:45:00,CUAD-02,T-115,SM-0114,sello roto / bornera manipulada,Crítica,PENDIENTE_JURIDICA
+REP-2025-0814,2025-08-04 16:20:00,CUAD-04,T-205,SM-0238,adulteración bornera comercial,Alta,EN_INSPECCION
+REP-2025-1020,2025-10-20 14:45:00,CUAD-01,T-101,MACRO-T101,sobrecarga térmica en transformador,Media,NORMALIZADO
