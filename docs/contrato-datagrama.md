@@ -37,6 +37,11 @@ transporte**: HTTP/JSON hoy; el mismo cuerpo puede viajar por Kafka o Ice. Versi
 }
 ```
 
+## Dispositivos sintéticos (pruebas de carga, ADR 0012)
+Para las pruebas de carga el simulador agrega medidores sintéticos (factor k) sobre transformadores existentes. Su
+`medidorId` es `SYN-<transformadorId>-<nnnn>` (p. ej. `SYN-T-101-0007`): la ingesta los acepta si el transformador
+existe y se pueden filtrar por el prefijo `SYN-`. No forman parte de la topología ni del balance.
+
 ## Lote de datagramas
 ```json
 {
@@ -46,6 +51,8 @@ transporte**: HTTP/JSON hoy; el mismo cuerpo puede viajar por Kafka o Ice. Versi
 }
 ```
 `datagramas` no vacío. El tamaño máximo lo fija el backend (por defecto 1000).
+El emisor arma un lote por transformador (el concentrador de cada transformador agrupa las lecturas de sus
+medidores y de su macromedidor); si supera el tamaño máximo se fragmenta en varios lotes.
 
 ## Reporte de campo
 Enviado por la terminal de campo de una cuadrilla. **No lleva texto libre ni prioridad** (R1): envía un

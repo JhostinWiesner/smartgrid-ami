@@ -20,3 +20,4 @@ El archivo `telemetria_ami_piloto.csv` (47 GB) no está en el repositorio (ADR 0
 - [Contrato del datagrama](docs/contrato-datagrama.md)
 - [Índice de ADR](docs/adr/README.md)
 - [Calidad de datos](docs/calidad-datos.md)
+- [Simulador AMI](docs/simulador.md)

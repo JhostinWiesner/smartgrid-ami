@@ -202,3 +202,131 @@ T-308 y T-412 (42 meses; 4 circuitos críticos), estados y casos de datos incomp
 Variante de redondeo adoptada: todo desde vatios exactos y redondeo solo al final (ADR 0006).
 Ajuste propio del agente: la prueba de coherencia acumulado/integral usa tolerancia de 1 kWh (máximo
 observado 0.51 kWh en MACRO-T-217, junio), por el redondeo a 2 decimales del acumulado.
+
+## 2026-11-24 — Fase 2: simulador-ami (rama feat/simulador)
+
+````text
+Continúa con la Fase 2 (src/simulador-ami) en la rama feat/simulador, según el prompt inicial (está en
+docs/anexo-iag/registro-prompts.md). Ten en cuenta lo que cambió desde entonces:
+
+1. Reutiliza comun: topología (incluida la normalización MACRO-T<n> → MACRO-T-<n>), modelo, códigos de evento y
+   catálogo de eventos de campo. No dupliques cargadores ni modelos en el simulador.
+2. Coherencia energética (ADR 0006): el acumulado que emite cada dispositivo es la integral exacta de la potencia
+   que emite (acumulado += potencia / 120 por cada intervalo de 30 s), sin sumar incrementos redondeados. El
+   macromedidor ≈ suma de sus medidores más ~3.3 % de pérdidas técnicas.
+3. Los reportes de campo envían el código del catálogo (tipoEventoCampo), no texto libre ni prioridad, con los
+   campos del contrato actual (id, cuadrillaId, transformadorId, medidorId opcional, ocurridoEn, emitidoEn,
+   referenciaExterna opcional al reproducir eventos_cuadrillas.csv).
+4. Respeta el contrato vigente en docs/contrato-datagrama.md (camelCase, ISO-8601 en UTC).
+5. Los dispositivos sintéticos del factor k deben tener ids distinguibles de los reales y quedar asociados a
+   transformadores existentes, para que la ingesta los acepte y se puedan filtrar.
+6. Opcional pero útil para los experimentos: un modo que marque transformadores con fraude (consumo no registrado
+   en los medidores), para que la consola muestre casos reales de pérdidas.
+7. La estructura interna del simulador debe reflejar los nodos de borde del diagrama de despliegue:
+   - SmartMeter: genera las lecturas de cada medidor.
+   - Macrometer: genera las lecturas del macromedidor y concentra las de los medidores de su transformador.
+   - TelemetrySender + Outbox: arma un lote por transformador, lo persiste en el outbox, lo envía al endpoint de
+     lotes y lo reintenta hasta recibir confirmación (persistBatch, fetchPending, markAck).
+   - MaintenanceAPP: emite los reportes de campo (submitOperation).
+   Los medidores NO envían directo a la ingesta: todo pasa por el concentrador de su transformador. El corte de
+   red simulado se aplica por macromedidor (deja sin conexión a todo su transformador). Usa estos nombres en las
+   clases o paquetes, para que la trazabilidad con el diagrama sea directa.
+Al terminar, detente para revisión, actualiza "Estado actual" en AGENTS.md y el registro del Anexo IAG.
+````
+
+### Cierre de la Fase 2 — 2026-11-24
+Resultado: `simulador-ami` con los nodos de borde SmartMeter, Macrometer, TelemetrySender + Outbox
+(`persistBatch`, `fetchPending`, `markAck`; archivo y memoria) y MaintenanceApp (`submitOperation`); transportes
+HTTP/JSON, archivo y consola; escenarios (LAST_GASP de un circuito, OVERLOAD, VOLTAGE_SAG, TAMPER_ALARM, reportes de
+campo, corte de red por macromedidor, modo fraude); factor k con ids `SYN-<transformador>-<nnnn>`; registro de
+emitidos en CSV; semilla y parámetros por línea de comandos. Cambios en `comun`: `LoteDatagramas`,
+`RespuestaLote`, `RespuestaReporte`, `DispositivoSintetico` y `Topologia.admiteDispositivo`. 36 pruebas del
+simulador (incluida una con un servidor HTTP real) y 40 de `comun`, en verde. Documentación en `docs/simulador.md`.
+Decisiones propias del agente: los sintéticos no suman al macromedidor (para no alterar el balance real); ids de
+datagrama, lote y reporte deterministas desde la semilla; `--duracion` y los eventos en segundos simulados; el
+registro añade la columna `resultado`.
+
+## 2026-11-24 — Revisión de la Fase 2
+
+````text
+Revisión de la Fase 2:
+- Ids: agrega un identificador de corrida (--corrida; si no se da, se genera al iniciar y se guarda en el
+  directorio de salida). Los ids de datagramas, lotes y reportes se derivan de semilla + corrida + dispositivo +
+  tick. Al reiniciar sobre la misma salida se reutiliza la corrida (mismos ids, el outbox sigue funcionando); con
+  una salida nueva o otro --corrida, los ids cambian. Esto evita que dos experimentos con la misma semilla lleguen
+  como duplicados. Documenta y agrega la prueba.
+- Reportes de campo: usa el mismo Outbox que la telemetría (en vez de reintentos en memoria), para que también
+  tengan entrega confiable.
+- LAST_GASP: deja 60 s simulados por defecto; anótalo como supuesto en docs/simulador.md y en el ADR 0012.
+- En docs/simulador.md agrega una sección "Uso en experimentos": tasa = (720 × k / intervalo) × velocidad; para el
+  escenario QAW 1 usar --velocidad=1 --intervalo=30 con k = 10, 50 y 100; --velocidad=0 solo para buscar la
+  saturación; misma semilla y escenario para el monolito y el distribuido, con corridas distintas.
+El resto queda aprobado. Al terminar, actualiza AGENTS.md y el registro del Anexo IAG.
+````
+
+### Cierre de la revisión de la Fase 2 — 2026-11-24
+Resultado: `--corrida` (guardada en `<salida>/corrida.txt`) entra en los ids de datagramas, lotes y reportes; el
+`Outbox` compartido guarda también reportes de campo (`persistReport`, `fetchPendingReports`, `markAckReport`) y
+`MaintenanceApp` los retoma tras un reinicio; LAST_GASP de 60 s simulados anotado como supuesto en
+`docs/simulador.md` y en el ADR 0012; sección "Uso en experimentos" agregada.
+Ajuste propio del agente para que la fórmula `720 × k` sea exacta: el factor k agrega `9 × (k−1)` sintéticos por
+transformador (antes `8 × (k−1)`, que daba `640 × k + 80`). Los reportes del CSV se re-identifican con la corrida
+(`referenciaExterna` conserva el `id_reporte`). Reintento de reportes sin tope de intentos (como los lotes).
+
+## 2026-11-24 — Ajuste del Outbox (Fase 2)
+
+````text
+Ajuste al Outbox: debe ser propio de cada dispositivo emisor, como en el diagrama de despliegue.
+- Vuelve a una interfaz genérica con los nombres del diagrama (persistBatch, fetchPending, markAck),
+  parametrizada por el tipo de mensaje, en lugar de métodos separados para reportes.
+- Una instancia por dispositivo: cada Macrometer tiene su outbox (outbox/macro/<MACRO-T-xxx>/) y cada
+  terminal de campo el suyo (outbox/terminal/<CUAD-0x>/), propiedad de MaintenanceApp.
+- El corte de red simulado de un macromedidor solo afecta a su outbox; los terminales no se ven afectados.
+- Al reiniciar, cada dispositivo retoma sus propios pendientes.
+- Confirma que los reportes siguen la misma regla que los lotes: 4xx (salvo 408 y 429) es rechazo
+  permanente, sin reintentos.
+- Actualiza docs/simulador.md (tabla de nodos de borde: el Outbox aparece también en OperatorTerminal)
+  y agrega una prueba de que un corte en un macromedidor no retiene lotes de otros transformadores ni
+  reportes de campo.
+````
+
+### Cierre del ajuste del Outbox — 2026-11-24
+Resultado: `Outbox<T>` genérico (`persistBatch`, `fetchPending`, `markAck`, `pendientes`) con `TipoMensaje` (lote o
+reporte) y la fábrica `AlmacenOutbox`: un outbox por Macrometer (`outbox/macro/MACRO-T-xxx/`, 80) y uno por terminal
+de campo (`outbox/terminal/CUAD-0x/`) que usa `MaintenanceApp`. Cada `TelemetrySender` y cada terminal retoman solo sus
+pendientes al reiniciar. Pruebas nuevas: un corte en MACRO-T-101 no retiene lotes de T-102 ni reportes de campo; cada
+dispositivo escribe en su propio directorio; reinicio por dispositivo; regla 4xx/408/429/5xx idéntica para lotes y
+reportes, con un servidor HTTP programable. 49 pruebas del simulador en verde.
+Decisión propia del agente: los outbox de los terminales se identifican por la cuadrilla del reporte (`cuadrillaId`) y
+se crean al primer reporte; al reiniciar se descubren por las carpetas existentes en `outbox/terminal/`.
+
+## 2026-11-24 — FieldTerminal y corte de red por terminal (Fase 2)
+
+````text
+Dos ajustes más y la Fase 2 queda lista para PR:
+
+1. Clase propia para el terminal de campo, como dispositivo del diagrama: FieldTerminal (es el nombre
+   que tendrá el nodo en el diagrama corregido). Una instancia por cuadrilla (CUAD-01 a CUAD-05),
+   cada una con su propia MaintenanceApp y su propio Outbox (outbox/terminal/CUAD-0x/), igual que cada
+   Macrometer con su TelemetrySender. Las instancias se crean desde la lista de cuadrillas configurada,
+   no descubriendo carpetas; al reiniciar, cada una retoma su propio directorio.
+
+2. Cortes de red por terminal: soporta un corte que deje sin conexión a un FieldTerminal durante
+   un tiempo (por ejemplo --evento=CORTE_TERMINAL@seg:CUAD-03+dur, con el mismo formato que el corte por
+   macromedidor). Los reportes emitidos durante el corte quedan en su outbox y se entregan al volver la
+   red. Agrega un escenario que combine un corte de terminal con un reporte de fraude emitido durante el
+   corte, y una prueba de que el corte de un terminal no afecta a los demás terminales ni a los
+   macromedidores.
+
+Actualiza docs/simulador.md, AGENTS.md y el registro del Anexo IAG. Luego haz push de feat/simulador.
+````
+
+### Cierre — 2026-11-24
+Resultado: `FieldTerminal` (una instancia por cuadrilla de `--cuadrillas`, por defecto CUAD-01 a CUAD-05) con su propia
+`MaintenanceApp` (ahora de un solo terminal) y su propio `Outbox`; se crean desde la lista configurada y cada una retoma su
+directorio al reiniciar (las carpetas no listadas se ignoran con una advertencia). Evento `CORTE_TERMINAL@seg:CUAD-03+dur`
+(duración obligatoria) y escenario `corte-terminal` (corte de CUAD-03 de 60 a 180 s, reporte de fraude a los 90 s y T-102
+con fraude). Los reportes aceptan una cuadrilla explícita (`...:T-101:SM-0002:CUAD-03`); sin ella se elige una con la
+semilla. Pruebas nuevas: sintaxis y validación, entrega de lo emitido durante el corte, y que el corte de un terminal no
+reintenta ni retiene a los otros cuatro terminales ni a ningún macromedidor. 57 pruebas del simulador en verde.
+

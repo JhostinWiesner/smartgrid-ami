@@ -14,4 +14,9 @@ El simulador agrega dispositivos sintéticos (factor k = 10, 50, 100) sobre los 
 
 ## Consecuencias
 - Carga y procesamiento se reportan por separado.
-- Los sintéticos no deben alterar el balance de los dispositivos reales.
+- Los sintéticos no deben alterar el balance de los dispositivos reales: su id es `SYN-<transformador>-<nnnn>`
+  (distinguible y filtrable), están asociados a transformadores existentes y no suman al macromedidor. El total
+  de dispositivos es `720 × k` (9 × (k−1) sintéticos por transformador).
+- Supuesto del simulador: un LAST_GASP deja al dispositivo en silencio 60 s simulados por defecto (configurable).
+- Para que dos experimentos con la misma semilla no lleguen como duplicados, los ids incluyen un identificador de
+  corrida (`--corrida`); ver `docs/simulador.md`.

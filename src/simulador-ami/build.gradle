@@ -2,5 +2,29 @@ plugins { id 'application' }
 
 application {
     mainClass = 'co.edu.smartgrid.simulador.Main'
+    // Sin args por defecto; ejemplo: ./gradlew :simulador-ami:run --args="--transporte=consola --duracion=120"
 }
-// Dependencias (Jackson, comun) se agregan en la Fase 2.
+
+dependencies {
+    implementation project(':comun')
+    implementation platform('com.fasterxml.jackson:jackson-bom:2.17.2')
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core:3.26.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('run') {
+    // los CSV de data/ viven en la raíz del repo; la ejecución parte de ahí
+    workingDir = rootProject.projectDir
+    standardInput = System.in
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'data.dir', "${rootProject.projectDir}/data"
+    testLogging { events 'failed'; exceptionFormat 'full' }
+}

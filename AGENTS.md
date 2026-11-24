@@ -19,7 +19,7 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
   detecta, agregar `org.gradle.java.installations.paths=<ruta JDK 17>` en
   `%USERPROFILE%\.gradle\gradle.properties` (el del usuario, nunca el del repo).
 - Build y pruebas: `./gradlew build` — Pruebas de un módulo: `./gradlew :comun:test`
-- Ejecutar el simulador: `./gradlew :simulador-ami:run --args="..."`
+- Ejecutar el simulador: `./gradlew :simulador-ami:run --args="--help"` (ver [docs/simulador.md](docs/simulador.md))
 
 ## Reglas para agentes
 1. **NUNCA leer `telemetria_ami_piloto.csv` (47 GB).** No está en el repo; está denegado en
@@ -37,13 +37,14 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 
 ## Documentación
 - Contrato: [docs/contrato-datagrama.md](docs/contrato-datagrama.md) · Arquitectura: [docs/arquitectura.md](docs/arquitectura.md)
+- Simulador: [docs/simulador.md](docs/simulador.md)
 - Decisiones: [índice de ADR](docs/adr/README.md) (única fuente del listado) · [Calidad de datos](docs/calidad-datos.md)
 
 ## Estado actual (actualizar en cada PR)
 | Módulo | Estado | Responsable | Notas |
 |---|---|---|---|
-| comun | Fase 1 completa (37 pruebas en verde) | JhostinWiesner | Rama feat/comun; energía por integral de potencia (ADR 0006) |
-| simulador-ami | Esqueleto (Fase 0) | JhostinWiesner | Fase 2: generador de carga |
+| comun | Fase 1 completa (40 pruebas en verde) | JhostinWiesner | Energía por integral de potencia (ADR 0006); en Fase 2 se agregó lote, respuestas y sintéticos |
+| simulador-ami | Fase 2 completa, lista para PR (57 pruebas en verde) | JhostinWiesner | FieldTerminal por cuadrilla (con MaintenanceApp y Outbox propios), cortes por macromedidor y por terminal; ver docs/simulador.md |
 | monolito-base | Placeholder | Por asignar | Compila; sin implementar |
 | arquitectura-distribuida | Placeholder | Por asignar | Compila; sin implementar |
 | docs / ADR | ADR 0000–0014 y contrato (Fase 0) | JhostinWiesner | ADR 0011 en estado Propuesto |

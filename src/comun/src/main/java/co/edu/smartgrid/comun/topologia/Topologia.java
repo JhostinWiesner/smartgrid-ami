@@ -108,6 +108,19 @@ public final class Topologia {
         return dispositivos.containsKey(id);
     }
 
+    /**
+     * Validación de ingesta de un datagrama: el dispositivo existe y pertenece al transformador indicado, o es un
+     * medidor sintético ({@link DispositivoSintetico}) asociado a un transformador existente. Sin normalizar ids.
+     */
+    public boolean admiteDispositivo(String dispositivoId, String transformadorId) {
+        Dispositivo d = dispositivos.get(dispositivoId);
+        if (d != null) {
+            return d.transformadorId().equals(transformadorId);
+        }
+        return DispositivoSintetico.transformadorDe(dispositivoId)
+                .filter(t -> t.equals(transformadorId) && transformadores.containsKey(t)).isPresent();
+    }
+
     public boolean existeTransformador(String id) {
         return transformadores.containsKey(id);
     }
