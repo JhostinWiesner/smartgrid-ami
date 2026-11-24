@@ -1,35 +1,201 @@
-# Arquitectura — visión general (esqueleto)
+# Arquitectura — Smart Grid AMI
 
-> Documento en construcción. Cada decisión está en un ADR; aquí solo se resume y se enlaza.
+Visión general de la solución: qué hace el sistema, qué atributos de calidad lo guían, cómo se
+organiza el código y cómo se despliegan las dos implementaciones. Cada decisión tiene su ADR
+([índice](adr/README.md)); aquí solo se resume y se enlaza.
 
-## Contexto
-Telemetría AMI de 640 medidores inteligentes y 80 macromedidores (uno por transformador; 4 circuitos)
-llega cada 30 s. El sistema calcula el estado de la red (R4) y el balance energético mensual con
-pérdidas no técnicas (R7). Alcance: solo R4 y R7. Contrato de entrada: [contrato-datagrama.md](contrato-datagrama.md).
+> Estado: el código de `comun` y `simulador-ami` está terminado; los dos backends están por
+> implementar. Las secciones marcadas **(pendiente)** dependen de decisiones abiertas (ver al final).
 
-## Dos backends con el mismo comportamiento externo
-| Backend | Rol | ADR |
+## 1. Contexto y alcance
+
+El Centro de Operación y Distribución (COD) recibe telemetría AMI de medidores inteligentes y de los
+macromedidores de los transformadores. El proyecto piloto cubre un sector con **4 circuitos,
+80 transformadores (uno con su macromedidor) y 640 medidores**: 720 dispositivos que transmiten cada
+30 s, unos 24 datagramas/s y 756.864.000 lecturas en el año 2025.
+
+**Alcance (indicación del profesor): solo R4 y R7.**
+
+| Requerimiento | Qué hace el sistema |
+|---|---|
+| R4 — Estado de la red en tiempo real | Recibe los datagramas, clasifica sus eventos y muestra el estado de transformadores y circuitos (normal, advertencia, corte, sospecha de fraude) en el mapa de Cali, por zona asignada |
+| R7 — Balance y pérdidas no técnicas | Calcula por mes, transformador y circuito la energía inyectada, la registrada y el porcentaje de pérdidas, y clasifica los críticos |
+
+Fuera de alcance: ciclo de vida completo de alarmas (despacho, normalización), administración de
+usuarios y API para consultas externas (R14).
+
+## 2. Drivers de arquitectura y escenarios de calidad
+
+Los escenarios completos (seis partes, justificación y verificación) están en el documento de
+escenarios QAW del informe (Sección 2). Resumen:
+
+| Prioridad | Driver | Escenario | Medida principal (cifras † se calibran con el monolito) |
+|---|---|---|---|
+| 1 | D1 Throughput y escalabilidad ante ráfagas | E1 | ≥ 2.400 datagramas/s con k = 100, pérdida 0 %, p95 ≤ 1 s†; ≥ 80 % más throughput al duplicar la capacidad |
+| 1 | D2 Entrega garantizada de señales críticas | E2 | Last Gasp y tamper: entrega 100 %, 0 duplicados, ante cortes de red y caída de un nodo |
+| 2 | D3 Latencia de notificación a los 30 operadores | E3 | Datagrama → consola p95 ≤ 2 s† y p99 ≤ 5 s†, solo a los operadores de la zona |
+| 2 | D5 Rendimiento del análisis anual (R7) | E5 | 960 filas iguales a la referencia; aceleración ≥ 0,7 · N con N máquinas† |
+| 2 | D6 Disponibilidad y tolerancia a fallos bajo carga | E6 | Caída de un nodo en ráfaga: pérdida 0 %, throughput ≥ 50 %†, recuperación ≤ 60 s† |
+| 3 | D4 Modificabilidad ante nuevos tipos de evento | E4 | Nuevo código de evento sin tocar emisores ni recepción; ≤ 2 componentes modificados† |
+
+Tensión central: **garantía de entrega frente a latencia** (cada garantía agrega pasos antes de que un
+dato esté disponible). Se resuelve priorizando la entrega de eventos críticos y separando la
+telemetría masiva de la ruta hacia los operadores.
+
+## 3. Vista de módulos (código)
+
+```mermaid
+flowchart LR
+  sim[simulador-ami] -->|HTTP/JSON<br/>contrato v1| mono[monolito-base]
+  sim -->|HTTP/JSON<br/>contrato v1| dist[arquitectura-distribuida]
+  mono --> comun
+  dist --> comun
+  sim --> comun
+```
+
+| Módulo | Responsabilidad | Tecnología | ADR |
+|---|---|---|---|
+| `comun` | Lógica de dominio pura: modelo, topología, reglas de estado, energía por integral de potencia, balance, clasificación y críticos | Java 17 sin Spring | [0003](adr/0003-modulo-comun.md), [0006](adr/0006-metodo-energia-mensual.md), [0007](adr/0007-umbral-y-criticos.md), [0008](adr/0008-codigos-evento-y-estados.md) |
+| `simulador-ami` | Reemplaza los nodos de borde: medidores, macromedidores con outbox y terminales de campo; escenarios, escala k y registro de emitidos | Java 17, `HttpClient`, Jackson | [0012](adr/0012-dispositivos-sinteticos-y-precarga.md), [simulador.md](simulador.md) |
+| `monolito-base` | Línea base experimental: un proceso, todo síncrono | Spring Boot, JDBC, PostgreSQL | [0002](adr/0002-spring-boot-en-backends.md), [0009](adr/0009-monolito-sincrono-polling.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md) |
+| `arquitectura-distribuida` | Arquitectura refinada con patrones | Spring Boot, broker (pendiente), PostgreSQL | [0002](adr/0002-spring-boot-en-backends.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md), [0011](adr/0011-kafka-arquitectura-distribuida.md), [0013](adr/0013-persistenceapi-limite-conocido.md) |
+
+Reglas que mantienen la comparación justa:
+
+- **Los dos backends exponen el mismo contrato** ([contrato-datagrama.md](contrato-datagrama.md)): el
+  simulador apunta a cualquiera cambiando solo la URL.
+- **La lógica de dominio vive solo en `comun`.** Los backends orquestan E/S, transporte y persistencia;
+  así la diferencia medida viene de la arquitectura y no de algoritmos distintos.
+- **El análisis anual usa el mismo algoritmo** (recorrido completo, integral de la potencia) en ambos.
+
+## 4. Flujos principales
+
+### 4.1 Tiempo real (R4)
+
+```mermaid
+flowchart LR
+  SM[SmartMeter] --> MM[Macrometer<br/>concentrador]
+  MM --> TS[TelemetrySender + Outbox]
+  FT[FieldTerminal<br/>MaintenanceApp + Outbox]
+  TS -->|lote por transformador| REC[Recepción]
+  FT -->|reporte de campo| REC
+  REC --> VAL[Validación<br/>formato, duplicados, catálogo]
+  VAL --> PER[(Lecturas)]
+  VAL --> EV[Eventos y estado<br/>reglas de comun]
+  EV --> EST[(Estado actual)]
+  EV --> CON[Consola COD<br/>mapa por zona]
+```
+
+1. Cada macromedidor arma **un lote por transformador** con sus lecturas y las de sus medidores, lo
+   guarda en su outbox y lo envía; lo reintenta hasta recibir confirmación.
+2. La recepción valida formato, descarta duplicados por `id` y verifica que el dispositivo exista
+   (RF1.2); los sintéticos `SYN-*` se aceptan.
+3. Se persisten las lecturas, se interpretan los códigos de evento con la configuración de `comun` y
+   se recalcula el estado del transformador y de su circuito (el más severo).
+4. Los cambios de estado llegan a la consola de los operadores de la zona.
+
+Un código de evento no configurado **no** rechaza el datagrama: se persiste y se registra como
+desconocido (ADR 0008).
+
+### 4.2 Análisis anual (R7)
+
+1. **Precarga** del año (756.864.000 lecturas) con `COPY`; su tiempo se reporta aparte (ADR 0012).
+2. **Recorrido completo**: energía mensual de cada dispositivo = Σ potencia × 30 s (= Σ potencia / 120 kWh).
+3. Balance por transformador = macromedidor − Σ medidores; porcentaje sobre la inyectada; circuito =
+   suma campo a campo de sus transformadores.
+4. Clasificación: más de 10 % = ALTO RIESGO. Transformador crítico: 2 o más meses consecutivos en ALTO
+   RIESGO; circuito crítico: contiene uno.
+5. Resultados expuestos hacia la COD (ADR 0014).
+
+Validación: las 960 filas de `data/balance_mensual_referencia.csv` coinciden (±0,01); los críticos son
+T-102, T-115, T-205, T-308 y T-412, uno en cada circuito.
+
+## 5. Implementación 1 — Monolito (línea base)
+
+Un único proceso con **llamadas síncronas en memoria**, una sola base de datos y **sin colas, sin
+Observer y sin distribución de carga** (ADR 0009).
+
+| Nodo | Contenido |
+|---|---|
+| `«device»` Servidor (1 máquina) | `«executionEnvironment»` JVM 17 → `«artifact»` `monolito-base.jar`, que contiene todos los módulos: recepción, validación, eventos y estado, persistencia, consola, analítica |
+| | `«executionEnvironment»` PostgreSQL 16 → esquemas de lecturas, catálogo y estado |
+| `«device»` Simulador (otra máquina) | `simulador-ami` |
+| `«device»` Navegador del operador | Consola; consulta el estado cada 1–2 s (polling) |
+
+Comportamiento esperado como línea base: una ráfaga satura la cadena síncrona; si el proceso cae,
+se detiene toda la recepción (los emisores conservan los lotes en su outbox); el análisis anual
+corre secuencial en un solo disco.
+
+## 6. Implementación 2 — Arquitectura distribuida
+
+Despliegue en varias máquinas de las salas. Los nodos siguen el diagrama de despliegue refinado
+(`docs/diagramas/`); los cambios marcados con ⚠ están acordados pero falta reflejarlos en el diagrama.
+
+| Nodo | Componentes | Patrón | Flynn |
+|---|---|---|---|
+| Measurements | SmartMeter | — | SISD (borde simulado) |
+| Macromeasurements | Macrometer, TelemetrySender, Outbox | Reliable Messaging | SISD |
+| FieldTerminal ⚠ (hoy OperatorTerminal) | MaintenanceAPP, Outbox ⚠ | Reliable Messaging | SISD |
+| Ingestion (`2..*` ⚠) | IngestionProxy, TelemetryIngestor, DatagramBatchValidator, IdempotentReceiver, EventProducer | Proxy, Pipes and Filters, Reliable Messaging | MIMD |
+| MessageBroker (replicado ⚠) | BrokerQueue / tópicos | Message Broker, Producer-Consumer | — |
+| TelemetryProcessing (`2..*` ⚠) | TelemetryEventProcessorPipeline, StatePublisher | Pipes and Filters, Observer | MIMD |
+| OperativeStorage | PersistenceAPI, TelemetryDB, NetworkCatalogDB | Proxy | Almacenamiento de series de tiempo y relacional |
+| COD | MonitoringObserver, UI, UsersManagement, OrganizationDB | Observer | — |
+| Analytics | ReportsCoordinator, ReportsService (expone resultados a la COD ⚠), ETL-Ingestor | Master-Worker (maestro) | — |
+| Worker (`1..N` ⚠) | AnalyticsWorker | Master-Worker (trabajador) | SIMD |
+| DataWarehouse | TelemetryDW (particionado ⚠) | — | Almacenamiento analítico |
+
+### Patrones y lo que resuelven
+
+| Patrón | Dónde | Escenarios |
 |---|---|---|
-| `monolito-base` | Línea base: un proceso, llamadas síncronas, sin colas ni Observer; consola por polling | [0009](adr/0009-monolito-sincrono-polling.md) |
-| `arquitectura-distribuida` | Con patrones: cola/Kafka, Observer/SSE, nivelación de carga | [0011](adr/0011-kafka-arquitectura-distribuida.md), [0013](adr/0013-persistenceapi-limite-conocido.md) |
+| Reliable Messaging | Outbox en cada emisor, receptor idempotente, confirmación al broker después de persistir | E2, E6 |
+| Message Broker + Producer-Consumer | EventProducer → broker → Pipeline; varias instancias consumen en paralelo | E1, E6 |
+| Pipes and Filters | Ingesta (recibir → validar → producir) y procesamiento (interpretar → estado → persistir) | E1, E4 |
+| Observer | StatePublisher → MonitoringObserver (SSE), filtrado por zona | E3 |
+| Proxy | IngestionProxy frente a la ingesta; PersistenceAPI frente a las bases | E4, E1 |
+| Master-Worker | ReportsCoordinator reparte particiones del año entre AnalyticsWorkers | E5 |
 
-## Módulos
-| Módulo | Responsabilidad | ADR |
+### Broker (pendiente)
+
+Propuesta en el ADR 0011: Kafka (KRaft, 3 brokers, factor de replicación 3), clave de partición
+`transformer_id`, tópico `eventos-criticos` separado de `telemetria` para que los Last Gasp no esperen
+detrás de las ráfagas, y `estado-red` compactado para el Observer. Sigue abierta la alternativa ZeroC Ice.
+
+### Trade-offs aceptados
+
+- **PersistenceAPI como límite conocido** (ADR 0013): la cola nivela las ráfagas, pero fija el techo
+  de throughput; se mide dónde satura.
+- **Entrega at-least-once**: puede haber duplicados; la persistencia es idempotente por `id`.
+- **Estado del circuito eventual**: los transformadores se procesan en particiones distintas.
+
+## 7. Monolito frente a distribuido
+
+| Aspecto | Monolito | Distribuido | Escenario que lo mide |
+|---|---|---|---|
+| Recepción | Síncrona hasta persistir | Asíncrona: se confirma al encolar | E1 |
+| Escala | Una máquina | Instancias de ingesta, procesamiento y workers | E1, E5 |
+| Caída de un nodo | Se detiene todo | Las demás instancias continúan | E6 |
+| Notificación | Polling de la consola | SSE / Observer | E3 |
+| Nuevo tipo de evento | Configuración de `comun` | Configuración de `comun` | E4 |
+| Análisis anual | Secuencial, un disco | Particionado entre workers | E5 |
+
+La mejora del distribuido en el análisis anual incluye el efecto de sumar máquinas y discos; el
+informe debe separarlo del efecto de los patrones (por ejemplo, corriendo también el distribuido en
+una sola máquina).
+
+## 8. Datos
+
+- Topología, referencia y muestras en `data/` (ver [calidad-datos.md](calidad-datos.md)).
+- La telemetría completa (47 GB) está fuera del repositorio (ADR 0004).
+- Tiempo en UTC; presentación en America/Bogota (ADR 0005).
+- Esquema de base de datos: **(pendiente)**, ver abajo.
+
+## 9. Decisiones abiertas
+
+| Tema | Qué falta | Bloquea |
 |---|---|---|
-| `comun` | Lógica de dominio pura compartida | [0003](adr/0003-modulo-comun.md), [0006](adr/0006-metodo-energia-mensual.md), [0007](adr/0007-umbral-y-criticos.md), [0008](adr/0008-codigos-evento-y-estados.md) |
-| `simulador-ami` | Generador de carga (k de escala, outbox, escenarios) | [0012](adr/0012-dispositivos-sinteticos-y-precarga.md) |
-| `monolito-base` | Backend síncrono | [0002](adr/0002-spring-boot-en-backends.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md) |
-| `arquitectura-distribuida` | Backend distribuido | [0002](adr/0002-spring-boot-en-backends.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md) |
-
-## Nodos (por detallar)
-Emisores (simulador, terminales de campo) → backend (recepción, validación, estado, persistencia) →
-PostgreSQL 16 → nodo de analítica (R7) → COD (interfaz de usuario, autenticación y permisos;
-[0014](adr/0014-resultados-r7-hacia-cod.md)).
-
-## Decisiones transversales
-- Java 17 / Gradle multimódulo: [0001](adr/0001-java17-gradle-multimodulo.md)
-- Dataset fuera del repositorio: [0004](adr/0004-dataset-fuera-del-repositorio.md)
-- Tiempo en UTC, presentación en America/Bogota: [0005](adr/0005-tiempo-utc.md)
-
-## Pendiente
-Diagramas en `diagramas/`; vistas de despliegue y escenarios de calidad (QAW).
+| Broker: Kafka o ZeroC Ice | Cerrar el ADR 0011 | Distribuido |
+| Esquema de base de datos | Tablas de lecturas, eventos, estado y catálogo; idealmente el mismo esquema lógico en ambos backends (el distribuido lo particiona), para que la precarga y el E5 sean comparables | Ambos backends |
+| Cambios del diagrama de despliegue (⚠) | Multiplicidad, broker replicado con ack, Observer por tópico con filtro de zona, interfaz de R7 hacia la COD, protocolos reales, FieldTerminal con Outbox | Informe (Fase 3) |
+| Reparto del trabajo | Responsables en la tabla "Estado actual" de [AGENTS.md](../AGENTS.md) | Ambos backends |

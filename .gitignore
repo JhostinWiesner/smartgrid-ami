@@ -9,3 +9,4 @@ outbox/
 **/outbox/
 registro-emitidos*.csv
 simulador-salida/
+.vscode/
