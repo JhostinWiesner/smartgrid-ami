@@ -36,6 +36,9 @@ class OpcionesTest {
 
     @Test
     void parametrosInvalidosFallanConMensaje() {
+        assertThatThrownBy(() -> Opciones.desdeArgs("--lote=1001")).hasMessageContaining("máximo del contrato");
+        assertThat(Opciones.desdeArgs("--lote=1000").tamanoLote).isEqualTo(1000);
+        assertThat(Opciones.desdeArgs().tamanoLote).isLessThanOrEqualTo(1000);
         assertThatThrownBy(() -> Opciones.desdeArgs("--k=0")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Opciones.desdeArgs("--velocidad=rapido")).hasMessageContaining("Valor no válido");
         assertThatThrownBy(() -> Opciones.desdeArgs("--nada=1")).hasMessageContaining("desconocida");

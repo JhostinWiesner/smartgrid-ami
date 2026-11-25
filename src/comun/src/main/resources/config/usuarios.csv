@@ -1,0 +1,33 @@
+usuario_id,nombre,rol,clave,operador_id
+op01,Operador 01,OPERADOR,op01-dev,OP-01
+op02,Operador 02,OPERADOR,op02-dev,OP-02
+op03,Operador 03,OPERADOR,op03-dev,OP-03
+op04,Operador 04,OPERADOR,op04-dev,OP-04
+op05,Operador 05,OPERADOR,op05-dev,OP-05
+op06,Operador 06,OPERADOR,op06-dev,OP-06
+op07,Operador 07,OPERADOR,op07-dev,OP-07
+op08,Operador 08,OPERADOR,op08-dev,OP-08
+op09,Operador 09,OPERADOR,op09-dev,OP-09
+op10,Operador 10,OPERADOR,op10-dev,OP-10
+op11,Operador 11,OPERADOR,op11-dev,OP-11
+op12,Operador 12,OPERADOR,op12-dev,OP-12
+op13,Operador 13,OPERADOR,op13-dev,OP-13
+op14,Operador 14,OPERADOR,op14-dev,OP-14
+op15,Operador 15,OPERADOR,op15-dev,OP-15
+op16,Operador 16,OPERADOR,op16-dev,OP-16
+op17,Operador 17,OPERADOR,op17-dev,OP-17
+op18,Operador 18,OPERADOR,op18-dev,OP-18
+op19,Operador 19,OPERADOR,op19-dev,OP-19
+op20,Operador 20,OPERADOR,op20-dev,OP-20
+op21,Operador 21,OPERADOR,op21-dev,OP-21
+op22,Operador 22,OPERADOR,op22-dev,OP-22
+op23,Operador 23,OPERADOR,op23-dev,OP-23
+op24,Operador 24,OPERADOR,op24-dev,OP-24
+op25,Operador 25,OPERADOR,op25-dev,OP-25
+op26,Operador 26,OPERADOR,op26-dev,OP-26
+op27,Operador 27,OPERADOR,op27-dev,OP-27
+op28,Operador 28,OPERADOR,op28-dev,OP-28
+op29,Operador 29,OPERADOR,op29-dev,OP-29
+op30,Operador 30,OPERADOR,op30-dev,OP-30
+admin,Administrador,ADMINISTRADOR,admin-dev,
+analista,Analista de pérdidas,ANALISTA_PERDIDAS,analista-dev,

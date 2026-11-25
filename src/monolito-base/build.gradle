@@ -1,1 +1,40 @@
-// Placeholder: se implementa en una fase posterior.
+plugins {
+    id 'org.springframework.boot' version '3.5.16'
+}
+
+// Versiones gestionadas por el BOM de Spring Boot (ADR 0016).
+dependencies {
+    implementation platform('org.springframework.boot:spring-boot-dependencies:3.5.16')
+
+    implementation project(':comun')
+
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    implementation 'org.postgresql:postgresql'
+
+    testImplementation project(':simulador-ami')
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:junit-jupiter'
+    testImplementation 'org.testcontainers:postgresql'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+bootJar {
+    archiveFileName = 'monolito-base.jar'
+}
+
+test {
+    useJUnitPlatform()
+    // data/ vive en la raíz del repositorio
+    systemProperty 'smartgrid.data-dir', "${rootProject.projectDir}/data"
+    // contraseñas BCrypt baratas en las pruebas (la carga inicial hashea 32 usuarios)
+    systemProperty 'smartgrid.seguridad.bcrypt-costo', '4'
+    testLogging { events 'failed'; exceptionFormat 'full' }
+}

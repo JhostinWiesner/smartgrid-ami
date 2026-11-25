@@ -4,8 +4,8 @@ Visión general de la solución: qué hace el sistema, qué atributos de calidad
 organiza el código y cómo se despliegan las dos implementaciones. Cada decisión tiene su ADR
 ([índice](adr/README.md)); aquí solo se resume y se enlaza.
 
-> Estado: el código de `comun` y `simulador-ami` está terminado; los dos backends están por
-> implementar. Las secciones marcadas **(pendiente)** dependen de decisiones abiertas (ver al final).
+> Estado: `comun`, `simulador-ami` y `monolito-base` (ver [monolito.md](monolito.md)) están terminados; la arquitectura
+> distribuida está por implementar. Las secciones marcadas **(pendiente)** dependen de decisiones abiertas (ver al final).
 
 ## 1. Contexto y alcance
 
@@ -21,8 +21,11 @@ macromedidores de los transformadores. El proyecto piloto cubre un sector con **
 | R4 — Estado de la red en tiempo real | Recibe los datagramas, clasifica sus eventos y muestra el estado de transformadores y circuitos (normal, advertencia, corte, sospecha de fraude) en el mapa de Cali, por zona asignada |
 | R7 — Balance y pérdidas no técnicas | Calcula por mes, transformador y circuito la energía inyectada, la registrada y el porcentaje de pérdidas, y clasifica los críticos |
 
-Fuera de alcance: ciclo de vida completo de alarmas (despacho, normalización), administración de
-usuarios y API para consultas externas (R14).
+Dentro del alcance, porque están en los diagramas: **Users y OrganizationDB** (sesión, roles fijos y CRUD mínimo
+de usuarios y asignaciones); la consola usa la sesión para mostrar a cada operador solo sus circuitos.
+
+Fuera de alcance: ciclo de vida completo de alarmas (despacho, normalización), editor de permisos y API para
+consultas externas (R14).
 
 ## 2. Drivers de arquitectura y escenarios de calidad
 

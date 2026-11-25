@@ -37,14 +37,14 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 
 ## Documentación
 - Contrato: [docs/contrato-datagrama.md](docs/contrato-datagrama.md) · Arquitectura: [docs/arquitectura.md](docs/arquitectura.md)
-- Simulador: [docs/simulador.md](docs/simulador.md)
+- Simulador: [docs/simulador.md](docs/simulador.md) · Monolito: [docs/monolito.md](docs/monolito.md)
 - Decisiones: [índice de ADR](docs/adr/README.md) (única fuente del listado) · [Calidad de datos](docs/calidad-datos.md)
 
 ## Estado actual (actualizar en cada PR)
 | Módulo | Estado | Responsable | Notas |
 |---|---|---|---|
-| comun | Fase 1 completa (40 pruebas en verde) | JhostinWiesner | Energía por integral de potencia (ADR 0006); en Fase 2 se agregó lote, respuestas y sintéticos |
+| comun | Fases 1 y 3 (66 pruebas en verde) | JhostinWiesner | Energía por integral (ADR 0006); retención (ADR 0008); vatios exactos, coordenadas, usuarios, migraciones V1 a V7 y cargador de cuadrillas que corrige el medidor inconsistente |
 | simulador-ami | Fase 2 completa, lista para PR (57 pruebas en verde) | JhostinWiesner | FieldTerminal por cuadrilla (con MaintenanceApp y Outbox propios), cortes por macromedidor y por terminal; ver docs/simulador.md |
-| monolito-base | Placeholder | Por asignar | Compila; sin implementar |
+| monolito-base | Fase 3 completa (rama feat/monolito): recepción, reportes, consola, precarga, análisis, Docker, métricas y extremo a extremo | JhostinWiesner | Ver docs/monolito.md; pruebas con Testcontainers (necesita Docker) |
 | arquitectura-distribuida | Placeholder | Por asignar | Compila; sin implementar |
 | docs / ADR | ADR 0000–0014 y contrato (Fase 0) | JhostinWiesner | ADR 0011 en estado Propuesto |

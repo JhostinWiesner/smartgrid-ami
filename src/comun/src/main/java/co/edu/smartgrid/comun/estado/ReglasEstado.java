@@ -3,9 +3,11 @@ package co.edu.smartgrid.comun.estado;
 import co.edu.smartgrid.comun.csv.Csv;
 import co.edu.smartgrid.comun.modelo.CodigoEvento;
 import co.edu.smartgrid.comun.modelo.EstadoOperativo;
+import co.edu.smartgrid.comun.modelo.Retencion;
 import org.apache.commons.csv.CSVRecord;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -15,8 +17,12 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Reglas de R4 cargadas de configuración (ADR 0008): código de evento → estado y severidad de los estados.
- * No hay condicionales por código: un evento nuevo se agrega editando el CSV.
+ * Reglas de R4 cargadas de configuración (ADR 0008): código de evento → estado, prioridad, categoría y retención,
+ * y severidad de los estados. No hay condicionales por código: un evento nuevo se agrega editando el CSV.
+ *
+ * <p>Columnas de {@code estados-evento.csv}: {@code codigo_evento, estado} y, opcionales, {@code prioridad},
+ * {@code categoria} y {@code retencion} (por defecto, la que corresponde al estado: ADVERTENCIA → TRANSITORIO,
+ * CORTE → HASTA_RESTABLECIMIENTO, SOSPECHA_FRAUDE → PERSISTENTE).
  */
 public final class ReglasEstado {
 
@@ -25,11 +31,14 @@ public final class ReglasEstado {
     private static final String RECURSO_ESTADOS = "/config/estados-evento.csv";
     private static final String RECURSO_SEVERIDAD = "/config/severidad-estados.csv";
 
-    private final Map<String, EstadoOperativo> estadoPorCodigo;
+    private record Configuracion(EstadoOperativo estado, Optional<String> prioridad, Optional<String> categoria,
+                                 Optional<Retencion> retencion) { }
+
+    private final Map<String, Configuracion> porCodigo;
     private final Map<EstadoOperativo, Integer> severidad;
 
-    private ReglasEstado(Map<String, EstadoOperativo> estadoPorCodigo, Map<EstadoOperativo, Integer> severidad) {
-        this.estadoPorCodigo = Collections.unmodifiableMap(estadoPorCodigo);
+    private ReglasEstado(Map<String, Configuracion> porCodigo, Map<EstadoOperativo, Integer> severidad) {
+        this.porCodigo = Collections.unmodifiableMap(porCodigo);
         this.severidad = Collections.unmodifiableMap(severidad);
     }
 
@@ -44,9 +53,13 @@ public final class ReglasEstado {
     }
 
     private static ReglasEstado desde(List<CSVRecord> estados, List<CSVRecord> severidades) {
-        Map<String, EstadoOperativo> porCodigo = new HashMap<>();
+        Map<String, Configuracion> porCodigo = new HashMap<>();
         for (CSVRecord r : estados) {
-            porCodigo.put(r.get("codigo_evento"), EstadoOperativo.valueOf(r.get("estado")));
+            EstadoOperativo estado = EstadoOperativo.valueOf(r.get("estado"));
+            Optional<Retencion> retencion = estado == EstadoOperativo.NORMAL ? Optional.empty()
+                    : opcional(r, "retencion").map(Retencion::valueOf).or(() -> Retencion.deEstado(estado));
+            porCodigo.put(r.get("codigo_evento"), new Configuracion(estado, opcional(r, "prioridad"),
+                    opcional(r, "categoria"), retencion));
         }
         Map<EstadoOperativo, Integer> sev = new EnumMap<>(EstadoOperativo.class);
         for (CSVRecord r : severidades) {
@@ -60,14 +73,22 @@ public final class ReglasEstado {
         return new ReglasEstado(porCodigo, sev);
     }
 
+    private static Optional<String> opcional(CSVRecord r, String columna) {
+        if (!r.isMapped(columna) || !r.isSet(columna) || r.get(columna).isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(r.get(columna));
+    }
+
     /** Un código desconocido no se rechaza: se registra como CODIGO_DESCONOCIDO, prioridad Media, sin efecto. */
     public InterpretacionEvento interpretar(String codigo) {
-        EstadoOperativo estado = codigo == null ? null : estadoPorCodigo.get(codigo);
-        if (estado == null) {
+        Configuracion c = codigo == null ? null : porCodigo.get(codigo);
+        if (c == null) {
             return new InterpretacionEvento(CodigoEvento.DESCONOCIDO, Optional.empty(), true,
-                    Optional.of(PRIORIDAD_CODIGO_DESCONOCIDO));
+                    Optional.of(PRIORIDAD_CODIGO_DESCONOCIDO), Optional.empty(), Optional.empty());
         }
-        return new InterpretacionEvento(codigo, Optional.of(estado), false, Optional.empty());
+        return new InterpretacionEvento(codigo, Optional.of(c.estado()), false, c.prioridad(), c.categoria(),
+                c.retencion());
     }
 
     public int severidad(EstadoOperativo estado) {
@@ -83,5 +104,58 @@ public final class ReglasEstado {
             }
         }
         return mejor;
+    }
+
+    private EstadoOperativo mayor(EstadoOperativo a, EstadoOperativo b) {
+        return severidad(a) >= severidad(b) ? a : b;
+    }
+
+    // ---- retención (ADR 0008) -----------------------------------------------------------------------------
+
+    /** Estado efectivo de un dispositivo: el más severo de sus dos capas. */
+    public EstadoOperativo efectivo(EstadoDispositivo d) {
+        return mayor(d.vigente(), d.persistente());
+    }
+
+    /**
+     * Aplica un datagrama del dispositivo. Un código desconocido no cambia nada. Cualquier datagrama conocido
+     * significa que el dispositivo transmite: limpia la capa vigente (ADVERTENCIA y CORTE) y la reemplaza por el
+     * estado del código, salvo que este sea NORMAL o persistente. Un código persistente (TAMPER_ALARM) sube la capa
+     * persistente. Un datagrama más antiguo que el último aplicado a la capa vigente no la modifica (reenvíos fuera
+     * de orden), pero sí puede subir la persistente.
+     */
+    public EstadoDispositivo aplicarDatagrama(EstadoDispositivo actual, String codigoEvento, Instant ts) {
+        InterpretacionEvento i = interpretar(codigoEvento);
+        if (i.desconocido()) {
+            return actual;
+        }
+        EstadoOperativo estado = i.estado().orElseThrow();
+        boolean persistente = i.retencion().filter(r -> r == Retencion.PERSISTENTE).isPresent();
+        EstadoOperativo capaPersistente = persistente ? mayor(actual.persistente(), estado) : actual.persistente();
+        if (!esMasNuevo(actual, ts)) {
+            return new EstadoDispositivo(actual.vigente(), capaPersistente, actual.vigenteDesde());
+        }
+        EstadoOperativo vigente = (persistente || estado == EstadoOperativo.NORMAL) ? EstadoOperativo.NORMAL : estado;
+        return new EstadoDispositivo(vigente, capaPersistente, ts);
+    }
+
+    /**
+     * Aplica un reporte de campo al dispositivo indicado. No es una transmisión del dispositivo: un reporte
+     * persistente (fraude) sube la capa persistente; uno transitorio o hasta restablecimiento fija la capa vigente
+     * (si no es anterior al último evento) y lo limpia la siguiente transmisión del dispositivo.
+     */
+    public EstadoDispositivo aplicarReporte(EstadoDispositivo actual, EventoCampo evento, Instant ocurridoEn) {
+        EstadoOperativo estado = evento.estado();
+        if (evento.retencion() == Retencion.PERSISTENTE) {
+            return new EstadoDispositivo(actual.vigente(), mayor(actual.persistente(), estado), actual.vigenteDesde());
+        }
+        if (!esMasNuevo(actual, ocurridoEn)) {
+            return actual;
+        }
+        return new EstadoDispositivo(estado, actual.persistente(), ocurridoEn);
+    }
+
+    private static boolean esMasNuevo(EstadoDispositivo actual, Instant ts) {
+        return actual.vigenteDesde() == null || !ts.isBefore(actual.vigenteDesde());
     }
 }

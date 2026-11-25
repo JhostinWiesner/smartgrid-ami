@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Usuarios · Smart Grid AMI</title>
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+</head>
+<body>
+<div th:replace="~{fragmentos :: barra}"></div>
+<main>
+    <h1>Usuarios</h1>
+    <div class="mensaje" th:if="${mensaje}" th:text="${mensaje}"></div>
+    <div class="error" th:if="${error}" th:text="${error}"></div>
+
+    <table>
+        <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Operador</th><th>Activo</th><th>Acciones</th></tr></thead>
+        <tbody>
+        <tr th:each="u : ${usuarios}">
+            <td th:text="${u.usuarioId}">op01</td>
+            <td th:text="${u.nombre}">Operador 01</td>
+            <td th:text="${u.rol}">OPERADOR</td>
+            <td th:text="${u.operadorId}">OP-01</td>
+            <td th:text="${u.activo} ? 'sí' : 'no'">sí</td>
+            <td>
+                <form th:action="@{/admin/usuarios/{id}/activo(id=${u.usuarioId})}" method="post" style="display:inline">
+                    <input type="hidden" name="activo" th:value="${!u.activo}">
+                    <button type="submit" class="secundario" th:text="${u.activo} ? 'Desactivar' : 'Activar'">Desactivar</button>
+                </form>
+                <form th:action="@{/admin/usuarios/{id}/clave(id=${u.usuarioId})}" method="post" style="display:inline">
+                    <input type="password" name="clave" placeholder="nueva contraseña" minlength="8" required>
+                    <button type="submit" class="secundario">Cambiar contraseña</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Nuevo usuario</h2>
+    <form class="fila" th:action="@{/admin/usuarios}" method="post">
+        <label>Usuario <input name="usuarioId" required pattern="[a-z0-9._-]{3,30}"></label>
+        <label>Nombre <input name="nombre" required></label>
+        <label>Rol
+            <select name="rol"><option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option></select>
+        </label>
+        <label>Operador (solo rol OPERADOR)
+            <select name="operadorId"><option value="">—</option>
+                <option th:each="o : ${operadoresLibres}" th:value="${o}" th:text="${o}"></option></select>
+        </label>
+        <label>Contraseña <input type="password" name="clave" minlength="8" required></label>
+        <button type="submit">Crear</button>
+    </form>
+</main>
+</body>
+</html>

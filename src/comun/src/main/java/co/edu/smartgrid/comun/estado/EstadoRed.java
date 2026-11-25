@@ -19,18 +19,20 @@ public final class EstadoRed {
     private EstadoRed() { }
 
     /**
-     * Estado de un dispositivo = el de su último datagrama. Un código desconocido no cambia el estado,
-     * así que se conserva el del último datagrama interpretable. Sin datagramas: NORMAL.
+     * Estado efectivo de un dispositivo tras aplicar sus datagramas en orden de medición, con las reglas de
+     * retención (ADR 0008): ADVERTENCIA se limpia con la siguiente lectura NORMAL; CORTE termina cuando el
+     * dispositivo vuelve a transmitir; SOSPECHA_FRAUDE persiste. Un código desconocido no cambia el estado.
+     * Sin datagramas: NORMAL.
      */
     public static EstadoOperativo estadoDispositivo(Collection<Datagrama> datagramas, ReglasEstado reglas) {
         List<Datagrama> orden = new ArrayList<>(datagramas);
         orden.sort(Comparator.comparing(Datagrama::timestamp)
                 .thenComparing(Datagrama::emitidoEn, Comparator.nullsFirst(Comparator.naturalOrder())));
-        EstadoOperativo estado = EstadoOperativo.NORMAL;
+        EstadoDispositivo estado = EstadoDispositivo.NORMAL;
         for (Datagrama d : orden) {
-            estado = reglas.interpretar(d.codigoEvento()).estado().orElse(estado);
+            estado = reglas.aplicarDatagrama(estado, d.codigoEvento(), d.timestamp());
         }
-        return estado;
+        return reglas.efectivo(estado);
     }
 
     /** Estado de cada transformador = el más severo de sus dispositivos (medidores y macromedidor). */

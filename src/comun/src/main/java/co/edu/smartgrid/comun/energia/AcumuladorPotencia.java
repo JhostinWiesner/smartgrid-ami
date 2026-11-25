@@ -29,10 +29,18 @@ public final class AcumuladorPotencia {
     private final Map<String, Map<YearMonth, Celda>> celdas = new HashMap<>();
 
     public void agregar(Lectura l) {
-        YearMonth mes = YearMonth.from(l.timestamp().atZone(ZoneOffset.UTC));
-        Celda c = celdas.computeIfAbsent(l.dispositivoId(), k -> new HashMap<>())
-                .computeIfAbsent(mes, k -> new Celda(l.transformadorId()));
-        c.sumaW += l.potenciaActivaKw().multiply(MIL).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        agregar(l.dispositivoId(), l.transformadorId(), YearMonth.from(l.timestamp().atZone(ZoneOffset.UTC)),
+                l.potenciaActivaKw().multiply(MIL).setScale(0, RoundingMode.HALF_UP).longValueExact());
+    }
+
+    /**
+     * Suma una lectura ya convertida a vatios enteros (ver {@link Potencia}) en el mes UTC indicado. Es la ruta de
+     * recorridos de cientos de millones de filas (análisis anual): sin {@code BigDecimal} ni conversión de fechas.
+     */
+    public void agregar(String dispositivoId, String transformadorId, YearMonth mes, long potenciaW) {
+        Celda c = celdas.computeIfAbsent(dispositivoId, k -> new HashMap<>())
+                .computeIfAbsent(mes, k -> new Celda(transformadorId));
+        c.sumaW += potenciaW;
         c.lecturas++;
     }
 

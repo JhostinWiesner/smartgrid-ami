@@ -204,7 +204,7 @@ public final class Simulador {
         for (Escenario.Evento ev : escenario.reportesEn(offset, opciones.intervaloSeg)) {
             if (ev.tipo() == Escenario.Tipo.REPORTES_CSV) {
                 List<ReporteCampo> csv = CargadorEventosCuadrillas.cargar(
-                        opciones.data.resolve("eventos_cuadrillas.csv"), catalogo);
+                        opciones.data.resolve("eventos_cuadrillas.csv"), catalogo, topologia);
                 for (ReporteCampo r : csv) {
                     var app = terminal(terminales, r.cuadrillaId()).maintenanceApp();
                     app.submitOperation(app.reporteDeCsv(r));

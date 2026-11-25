@@ -231,7 +231,7 @@ class OutboxPorDispositivoTest {
 
     @Test
     void cuatroXXExceptoRequestTimeoutYTooManyRequestsEsRechazoPermanenteSinReintentos() throws Exception {
-        for (int codigo : new int[] {400, 404, 422}) {
+        for (int codigo : new int[] {400, 404, 415, 422}) {
             try (ServidorPrograma srv = new ServidorPrograma(List.of(codigo), List.of(codigo))) {
                 int[] r = enviarLoteYReporte(srv, 300);
                 assertThat(r[0]).as("llamadas de lote con %d", codigo).isEqualTo(1);
@@ -242,7 +242,7 @@ class OutboxPorDispositivoTest {
         }
         registro.close();
         assertThat(Files.readAllLines(tmp.resolve("registro.csv")).stream().filter(l -> l.endsWith(",1,RECHAZADO")))
-                .hasSizeGreaterThanOrEqualTo(2 * 3);
+                .hasSizeGreaterThanOrEqualTo(2 * 4);
     }
 
     @Test

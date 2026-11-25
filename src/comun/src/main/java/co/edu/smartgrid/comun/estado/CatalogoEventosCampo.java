@@ -2,6 +2,7 @@ package co.edu.smartgrid.comun.estado;
 
 import co.edu.smartgrid.comun.csv.Csv;
 import co.edu.smartgrid.comun.modelo.EstadoOperativo;
+import co.edu.smartgrid.comun.modelo.Retencion;
 import org.apache.commons.csv.CSVRecord;
 
 import java.nio.file.Path;
@@ -43,10 +44,15 @@ public final class CatalogoEventosCampo {
     }
 
     private static CatalogoEventosCampo desde(List<CSVRecord> filas) {
-        return new CatalogoEventosCampo(filas.stream()
-                .map(r -> new EventoCampo(r.get("codigo"), r.get("texto"), r.get("categoria"), r.get("prioridad"),
-                        EstadoOperativo.valueOf(r.get("estado")), r.get("texto_dataset")))
-                .toList());
+        return new CatalogoEventosCampo(filas.stream().map(r -> {
+            EstadoOperativo estado = EstadoOperativo.valueOf(r.get("estado"));
+            // retención explícita o la que corresponde al estado (ADR 0008)
+            Retencion retencion = r.isMapped("retencion") && r.isSet("retencion") && !r.get("retencion").isBlank()
+                    ? Retencion.valueOf(r.get("retencion"))
+                    : Retencion.deEstado(estado).orElse(Retencion.TRANSITORIO);
+            return new EventoCampo(r.get("codigo"), r.get("texto"), r.get("categoria"), r.get("prioridad"), estado,
+                    retencion, r.get("texto_dataset"));
+        }).toList());
     }
 
     public Collection<String> codigos() {

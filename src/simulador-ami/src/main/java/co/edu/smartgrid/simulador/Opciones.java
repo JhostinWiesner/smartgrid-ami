@@ -20,7 +20,7 @@ public final class Opciones {
               --duracion=300            duración en segundos SIMULADOS (real = duracion / velocidad)
               --inicio=2025-01-01T00:00:00Z   instante simulado inicial (UTC)
               --k=1                     factor de escala: k=10 => 10x los dispositivos (720 x k en total)
-              --lote=1000               tamaño máximo de lote (datagramas)
+              --lote=1000               tamaño máximo de lote (datagramas; el contrato admite hasta 1000)
               --transporte=consola      consola | archivo | http
               --url=http://localhost:8080     base del endpoint (transporte http)
               --salida=simulador-salida directorio de salidas (archivo, outbox, registro)
@@ -165,6 +165,10 @@ public final class Opciones {
         if (k < 1 || intervaloSeg < 1 || tamanoLote < 1 || duracionSeg < 0 || velocidad < 0 || hilos < 1
                 || hilosEnvio < 1) {
             throw new IllegalArgumentException("Parámetros fuera de rango (k>=1, intervalo>=1, lote>=1, velocidad>=0)");
+        }
+        if (tamanoLote > co.edu.smartgrid.comun.modelo.LoteDatagramas.TAMANO_MAXIMO) {
+            throw new IllegalArgumentException("--lote=" + tamanoLote + " supera el máximo del contrato ("
+                    + co.edu.smartgrid.comun.modelo.LoteDatagramas.TAMANO_MAXIMO + "): la ingesta lo rechazaría completo");
         }
         if (fraudeFraccion < 0 || fraudeFraccion >= 1) {
             throw new IllegalArgumentException("--fraude-fraccion debe estar en [0, 1)");

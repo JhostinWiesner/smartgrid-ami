@@ -330,3 +330,227 @@ con fraude). Los reportes aceptan una cuadrilla explícita (`...:T-101:SM-0002:C
 semilla. Pruebas nuevas: sintaxis y validación, entrega de lo emitido durante el corte, y que el corte de un terminal no
 reintenta ni retiene a los otros cuatro terminales ni a ningún macromedidor. 57 pruebas del simulador en verde.
 
+## 2026-11-24 — Fase 3: monolito-base (rama feat/monolito)
+
+````text
+Fase 3: implementación de src/monolito-base, en la rama feat/monolito.
+Lee primero AGENTS.md, docs/arquitectura.md, docs/contrato-datagrama.md, docs/simulador.md y los
+ADR 0002, 0005–0010, 0012, 0014 y 0015. Empieza en modo plan y detente para que revise el plan.
+
+Es la línea base experimental (ADR 0009): un único proceso Spring Boot, llamadas síncronas en memoria,
+una sola base de datos, sin colas, sin Observer, sin distribución de carga. Toda la lógica de dominio
+se toma de comun; el monolito solo orquesta E/S, HTTP y persistencia.
+
+Decisiones para esta fase:
+1. Recepción: POST /api/v1/datagramas/lote y POST /api/v1/reportes-campo exactamente como el contrato.
+   Una transacción por lote: validar con Topologia (RF1.2), insertar lecturas con ON CONFLICT DO NOTHING
+   (duplicados por datagrama_id), interpretar eventos con ReglasEstado/InterpretacionEvento (solo los
+   códigos distintos de NORMAL van a operacion.evento), actualizar operacion.estado_actual y
+   operacion.cambio_estado solo cuando el estado cambia, y responder 200 con la RespuestaLote al final.
+   recibido_en lo fija el backend al recibir el lote.
+2. Persistencia: JDBC (JdbcClient/JdbcTemplate) con inserciones por lotes, Flyway con las tres
+   carpetas de comun (classpath:db/migration/catalogo, operacion, analitica). Al arrancar, carga con
+   upsert el catálogo desde data/ y los operadores desde config/operadores.csv.
+3. Consola: Thymeleaf + Leaflet en /consola?operador=OP-xx, sin login (usuarios fuera de alcance).
+   Polling cada 1 s a GET /api/v1/estado?operador=OP-xx, que devuelve solo los circuitos asignados con
+   sus transformadores y estados. Una vista global sin parámetro muestra toda la red.
+4. Precarga: comando aparte (perfil o subcomando) que lee la ruta de la variable TELEMETRIA_CSV, la
+   recorre en streaming y la carga con COPY (CopyManager de PgJDBC) en analitica.lectura_historica,
+   convirtiendo la potencia a vatios enteros. Registra filas y tiempo total. Nunca abras el archivo en
+   el agente: prueba con data/muestras.
+5. Análisis anual: POST /api/v1/analisis crea una fila en analitica.ejecucion (implementacion =
+   MONOLITO, trabajadores = 1) y ejecuta el cálculo de forma secuencial: un cursor JDBC en streaming
+   (fetchSize, autocommit en falso) sobre lectura_historica, con AcumuladorPotencia, Balance,
+   ClasificacionPerdidas y Criticos de comun. Guarda energia_mensual, balance_transformador,
+   balance_circuito y critico, y el tiempo en ejecucion. Nada de SUM/GROUP BY en SQL: la lógica va en
+   comun. GET /api/v1/analisis/{id}/balance y /criticos exponen los resultados (ADR 0014), y la consola
+   tiene una vista de R7.
+6. Despliegue: docker/monolito/docker-compose.yml con la app y PostgreSQL (imagen de versión fija,
+   montando docker/postgres/postgresql.conf y un volumen con nombre).
+7. Métricas: Actuator + Micrometer con timers de procesamiento por lote. La conciliación y las latencias
+   se calculan después con operacion.lectura (emitido_en, recibido_en, persistido_en).
+8. Pruebas: Testcontainers con PostgreSQL. Como mínimo: el lote idempotente (reenviar da DUPLICADO),
+   un dispositivo inexistente se rechaza y un sintético SYN-* se acepta, un LAST_GASP pone el
+   transformador y su circuito en CORTE, el análisis sobre una carga pequeña (con datos derivados de
+   data/muestras) da los críticos esperados, y una prueba de extremo a extremo con el simulador
+   (transporte HTTP, escenario corto) sin pérdidas.
+
+Si algo no está decidido aquí ni en los ADR, pregúntame. Al terminar: actualiza "Estado actual" en
+AGENTS.md (responsable del monolito: JhostinWiesner) y el registro del Anexo IAG.
+````
+
+Respuesta del agente: plan de la fase con ocho decisiones pendientes (análisis asíncrono, migración V4, prioridad y
+categoría de los códigos de datagrama, efecto de un reporte de campo, sintéticos y estado, críticos, mapa, cambios en
+comun).
+
+## 2026-11-24 — Fase 3: plan aprobado con cambios
+
+````text
+Plan de la Fase 3 aprobado, con los cambios de abajo. Crea feat/monolito desde main actualizado y
+empieza por el ADR 0016. Docker Desktop ya está arrancado.
+
+1. Correcciones al plan
+- Spring Boot: la última 3.5.x (compatible con Java 17), no 3.3.
+- Prueba del análisis: potencia_w es integer y la suma mensual de un macromedidor (~3.67e9 W) lo
+  desborda. Reparte cada suma mensual de potencia_mensual.csv en varias filas que no superen el
+  límite de int (por ejemplo, una por día, con el resto en la última), conservando la suma exacta.
+- Límite de lote: documenta el máximo de 1000 datagramas en docs/contrato-datagrama.md y verifica
+  que el --lote por defecto del simulador sea menor (con k=100 un transformador emite ~901 por tick).
+  Un lote por encima del límite sería un rechazo permanente y perdería datos.
+- Testcontainers: usa la configuración por defecto de PostgreSQL. El postgresql.conf de 4 GB es solo
+  para las máquinas de los experimentos.
+
+2. Decisiones
+1. Análisis asíncrono: POST /api/v1/analisis devuelve 202 con el id y corre en un hilo propio;
+   GET /api/v1/analisis/{id} da el estado; una segunda corrida simultánea da 409.
+2. Migración V4 (carpeta analitica): perdidas_kwh, porcentaje_perdidas y clasificacion pasan a nulos
+   en balance_transformador, y ejecucion gana las columnas estado y error. Nada de centinelas.
+3. Prioridad y categoría de los códigos de datagrama en estados-evento.csv: LAST_GASP Crítica
+   (técnico), TAMPER_ALARM Alta (fraude), VOLTAGE_SAG y OVERLOAD Media (técnico).
+4. Retención del estado. Un estado NO siempre se sobrescribe con el siguiente datagrama. Agrega una
+   columna "retencion" a estados-evento.csv y eventos-campo.csv:
+   - TRANSITORIO (ADVERTENCIA): la siguiente lectura NORMAL del dispositivo lo limpia.
+   - HASTA_RESTABLECIMIENTO (CORTE: LAST_GASP, fusible primario fundido): termina cuando el
+     dispositivo vuelve a transmitir.
+   - PERSISTENTE (SOSPECHA_FRAUDE: TAMPER_ALARM y reportes de fraude): se mantiene hasta que se
+     reinicie la operación (la normalización de alarmas está fuera de alcance).
+   Un reporte de campo aplica su estado al medidor indicado o, si no hay, al macromedidor del
+   transformador. La lógica va en comun (ReglasEstado), con pruebas, y se documenta en el ADR 0008.
+5. Sintéticos SYN-*: pasan por el mismo camino que los reales, incluido el cálculo de estado. Si se
+   lo saltaran, la prueba de carga mediría un sistema más liviano que el real. Como emiten NORMAL,
+   no cambian el mapa salvo que un escenario les dispare eventos.
+6. Críticos: para el transformador, primer_mes es el primer mes del primer par consecutivo en ALTO
+   RIESGO y meses_alto_riesgo el total; para el circuito, el menor primer_mes de sus transformadores
+   críticos y la suma de sus meses.
+7. Mapa: teselas de OpenStreetMap con URL configurable y Leaflet 1.9.4 incluido en static/ (sin CDN).
+   Sin internet se ven los marcadores sobre fondo vacío.
+8. Cambios en comun autorizados: AcumuladorPotencia.agregar con vatios enteros y Potencia.vatios
+   exacto; latitud y longitud en Transformador y Dispositivo; prioridad, categoría y retención en la
+   configuración.
+
+3. Trazabilidad con el diagrama de despliegue base
+El monolito es un solo proceso, pero sus módulos corresponden uno a uno con los componentes del
+diagrama base. Usa paquetes con esa correspondencia:
+- recepcion → IoT-Receiver (controladores; RecepcionService solo orquesta).
+- procesamiento → TelemetryProcessor (validación con Topologia, inserción de lecturas).
+- eventos → CriticalEventManager (interpretación de eventos, estado y retención).
+- persistencia → PersistenceAPI (repositorios JDBC).
+- estado: CurrentStatusCache como un mapa en memoria del proceso con el estado vigente, actualizado
+  en la misma transacción que estado_actual, para que GET /api/v1/estado no consulte la base en cada
+  polling.
+- consola → Monitoring y UI.
+- usuarios → Users; esquema organizacion → OrganizationDB.
+- precarga → DataIngestor; analitica → DataProcessor; esquema analitica → OLAP-DW.
+Todo sigue siendo síncrono y en memoria (ADR 0009): sin colas, sin Observer, sin distribución.
+
+4. Users y OrganizationDB (dentro del alcance, porque están en los diagramas)
+- Nuevo esquema "organizacion" en comun (carpeta db/migration/organizacion), migración V5:
+  tabla usuario (usuario_id, nombre, rol, hash_clave, activo). Roles fijos: ADMINISTRADOR, OPERADOR,
+  ANALISTA_PERDIDAS. Sin editor de permisos.
+- Migración V6 (carpeta catalogo): catalogo.operador gana una columna usuario_id que lo enlaza con
+  su usuario, sin clave foránea entre esquemas (en el distribuido estarán en bases distintas).
+  No edites V1 a V3.
+- Spring Security (regístrala en el ADR 0016): login por formulario con sesión, contraseñas con
+  BCrypt, cierre de sesión y expiración por inactividad configurable.
+- Permisos:
+  - OPERADOR: /consola con solo sus circuitos asignados, tomados de la sesión (no hay parámetro
+    ?operador=; GET /api/v1/estado también responde según la sesión).
+  - ANALISTA_PERDIDAS: /consola/r7 y los endpoints de resultados del análisis.
+  - ADMINISTRADOR: ve toda la red, lanza el análisis y gestiona usuarios y asignaciones con un CRUD
+    mínimo.
+- Los endpoints de recepción (/api/v1/datagramas/lote y /api/v1/reportes-campo) quedan sin login:
+  los emisores no son usuarios humanos.
+- Carga inicial desde un CSV de configuración en comun: los 30 operadores (OP-01 a OP-30, con sus
+  asignaciones de operadores.csv), un administrador y un analista, con contraseñas de desarrollo
+  documentadas en docs/monolito.md (no para producción).
+
+5. Pruebas (además de las del plan)
+- Retención: un TAMPER_ALARM seguido de NORMAL deja SOSPECHA_FRAUDE; un VOLTAGE_SAG seguido de NORMAL
+  vuelve a NORMAL; un LAST_GASP termina cuando el dispositivo vuelve a transmitir.
+- Sintéticos: un LAST_GASP de un SYN-* cambia el estado igual que uno real.
+- Seguridad: un operador solo recibe sus circuitos; un operador no puede ver /consola/r7; los
+  endpoints de recepción funcionan sin sesión.
+- La prueba del escenario 3 inicia sesión con cada uno de los 30 operadores antes de medir.
+
+6. Orden de commits
+1. ADR 0016. 2. comun (vatios, coordenadas, prioridad, categoría y retención). 3. Migraciones V4 a V6.
+4. Esqueleto Boot con Flyway (cuatro carpetas: catalogo, operacion, analitica, organizacion) y
+carga del catálogo y los usuarios. 5. Seguridad. 6. Recepción de lotes. 7. Reportes de campo.
+8. Consola. 9. Precarga. 10. Análisis y vista de R7. 11. Docker. 12. Métricas.
+13. Prueba de extremo a extremo. 14. Documentación.
+
+7. Documentación al cerrar
+- docs/monolito.md: arquitectura del monolito, tabla "componente del diagrama base → paquete",
+  desviación única (un proceso y un PostgreSQL, como exige el enunciado), cómo ejecutarlo, la
+  precarga, el análisis y los usuarios de desarrollo.
+- docs/arquitectura.md: Users y OrganizationDB ya están dentro del alcance; la consola usa la sesión.
+- ADR 0008 (retención) y ADR 0016 (dependencias y decisiones del monolito).
+- AGENTS.md ("Estado actual": monolito-base, responsable JhostinWiesner) y el registro del Anexo IAG.
+
+Detente después de los commits 1 a 5 para que revise antes de seguir con la recepción.
+````
+
+### Avance de la Fase 3 — commits 1 a 5 (2026-11-24)
+Resultado: ADR 0016; `comun` con retención del estado en dos capas (`EstadoDispositivo`, `ReglasEstado.aplicarDatagrama` y
+`aplicarReporte`), `Potencia.vatios` exacto, `AcumuladorPotencia.agregar` en vatios, coordenadas y usuarios iniciales;
+migraciones V4 a V7; esqueleto Spring Boot 3.5.16 con Flyway (cuatro carpetas), carga del catálogo y de los usuarios; y
+seguridad (login por formulario, roles, HTTP Basic para scripts, CRUD mínimo). 65 pruebas de `comun`, 57 del simulador y 54
+del monolito (Testcontainers con PostgreSQL 16.6), en verde.
+Decisiones propias del agente: **V7** (`operacion.estado_actual.estado_persistente`) para guardar la capa persistente del
+estado, no prevista en el plan; operadores y asignaciones iniciales solo se crean si no existen (lo que el administrador
+cambie no se revierte al reiniciar); el límite de lote es 1000 inclusive y el simulador rechaza `--lote` mayor (el valor por
+defecto, 1000, es igual al límite, no menor); sin la extensión `thymeleaf-extras-springsecurity` (los datos de la barra los
+da `PlantillaAdvice`).
+
+## 2026-11-24 — Fase 3: ajustes y continuación hasta el commit 14
+
+````text
+Commits 1 a 5 aprobados. Dos ajustes antes de seguir:
+1. Permite que ANALISTA_PERDIDAS también lance el análisis (POST /api/v1/analisis): en R7 y en el
+   CU-10 es el actor que estima el balance. Ajusta la prueba de permisos.
+2. Documenta en docs/monolito.md que HTTP Basic recalcula BCrypt en cada petición y no crea sesión:
+   úsalo solo para operaciones ocasionales desde scripts. Los clientes que consultan seguido (las 30
+   consolas del escenario 3) inician sesión por formulario una vez y reutilizan la cookie JSESSIONID.
+   La prueba del escenario 3 debe hacerlo así.
+
+Luego sigue con el commit 6 (recepción de lotes) y continúa hasta el 14 sin detenerte, salvo que
+encuentres algo que contradiga el contrato, los ADR o este plan.
+````
+
+### Cierre de la Fase 3 — commits 6 a 14 (2026-11-24)
+Resultado: recepción de lotes y reportes de campo (idempotentes, con estado y retención), `CurrentStatusCache`, consola
+(sesión, mapa Leaflet local, polling de 1 s, prueba con las 30 consolas por sesión), precarga con `COPY`, análisis anual
+secuencial con resultados por API y vista de R7, Docker (app y PostgreSQL 16.6), métricas y prueba de extremo a extremo con
+el simulador por HTTP, sin pérdidas. `docs/monolito.md` completo.
+Decisiones propias del agente: locks en memoria (no `pg_advisory`) y actualización de la caché después del commit;
+instantes a la base como texto ISO (los arreglos de `Timestamp` de PgJDBC usan la zona de la JVM); la ingesta rechaza los
+reportes cuyo medidor pertenece a otro transformador (3 de los 7 de `eventos_cuadrillas.csv`; ver calidad-datos.md);
+Content-Type no JSON responde 415 (Spring); el controlador PostgreSQL pasó a `implementation` por el `CopyManager`;
+`retardo-inicial-ms` solo para probar el 409 del análisis.
+
+## 2026-11-24 — Cierre de la Fase 3
+
+````text
+Cierre de la Fase 3:
+1. Reportes de cuadrilla con medidor de otro transformador (REP-2025-0211, 0415 y 0814): el dato
+   correcto es el transformador. Evidencia: los tres transformadores (T-412, T-308, T-205) empiezan a
+   tener pérdidas de ALTO RIESGO exactamente en el mes del reporte según balance_mensual_referencia.csv,
+   y los medidores indicados pertenecen a transformadores sin anomalías. Corrección en el cargador de
+   eventos_cuadrillas.csv de comun (no en la ingesta): si el medidor no pertenece al transformador,
+   se descarta el medidor, se registra una advertencia y el reporte va sin medidorId (el estado se
+   aplica al macromedidor del transformador). Actualiza docs/calidad-datos.md con la evidencia y
+   agrega la prueba. La ingesta sigue rechazando medidores inconsistentes (RF1.2).
+2. Documenta en docs/contrato-datagrama.md que un Content-Type distinto de JSON responde 415 y que el
+   simulador lo trata como rechazo permanente.
+3. Agrega a docs/monolito.md una sección "Corrida con el dataset completo" con los pasos: levantar
+   docker/monolito, precarga con TELEMETRIA_CSV (registrar tiempo), análisis (verificar las 960 filas
+   exactas contra la referencia y anotar el tiempo de analitica.ejecucion) y corridas del simulador
+   con k = 10, 50 y 100.
+Luego actualiza AGENTS.md y el registro del Anexo IAG. No hagas push; lo hago yo.
+````
+
+Resultado: `CargadorEventosCuadrillas.cargar(archivo, catalogo, topologia)` descarta el medidor que no pertenece al
+transformador (con advertencia) y el simulador lo usa; la ingesta del monolito sigue rechazando medidores inconsistentes
+(prueba). Contrato: 415 documentado como rechazo permanente. `docs/monolito.md` con la sección de la corrida completa.
+Sin push.
+

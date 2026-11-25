@@ -41,7 +41,8 @@ public final class Topologia {
             String id = r.get("meter_id");
             String trafo = r.get("transformer_id");
             dispositivos.put(id, new Dispositivo(id, trafo, TipoDispositivo.MEDIDOR, r.get("tipo_usuario"),
-                    Integer.valueOf(r.get("estrato"))));
+                    Integer.valueOf(r.get("estrato")), Double.valueOf(r.get("latitud")),
+                    Double.valueOf(r.get("longitud"))));
             medidoresPorTrafo.computeIfAbsent(trafo, k -> new ArrayList<>()).add(id);
         }
 
@@ -52,8 +53,9 @@ public final class Topologia {
             String macro = r.get("macromedidor_id");
             String circuito = r.get("circuit_id");
             transformadores.put(id, new Transformador(id, circuito, macro, new BigDecimal(r.get("capacidad_kva")),
+                    Double.parseDouble(r.get("latitud")), Double.parseDouble(r.get("longitud")),
                     r.get("barrio"), medidoresPorTrafo.getOrDefault(id, List.of())));
-            dispositivos.put(macro, new Dispositivo(macro, id, TipoDispositivo.MACROMEDIDOR, null, null));
+            dispositivos.put(macro, new Dispositivo(macro, id, TipoDispositivo.MACROMEDIDOR, null, null, null, null));
             trafosPorCircuito.computeIfAbsent(circuito, k -> new ArrayList<>()).add(id);
         }
         for (String trafo : medidoresPorTrafo.keySet()) {

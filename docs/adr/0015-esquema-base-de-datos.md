@@ -51,3 +51,12 @@ con deduplicación) y el año histórico (756.864.000 filas, una sola carga y re
   tiempo real se ejecuta `docker/postgres/reiniciar-operacion.sql`.
 - `analitica.lectura_historica` solo admite 2025: una fila fuera del año falla la carga, lo que detecta
   datos inesperados.
+
+## Actualización (2026-11-24, ADR 0016 y 0008)
+- Migraciones nuevas, con versiones únicas entre carpetas: **V4** (`analitica`: resultados de `balance_transformador`
+  sin datos admiten nulos y `ejecucion` gana `estado` y `error`), **V5** (carpeta nueva `organizacion`: tabla
+  `usuario`), **V6** (`catalogo`: `operador.usuario_id`) y **V7** (`operacion`: `estado_actual.estado_persistente`).
+  V1 a V3 no se modifican.
+- El monolito aplica las cuatro carpetas. En el distribuido: OperativeStorage aplica `catalogo` y `operacion`;
+  DataWarehouse, `analitica`; el nodo COD, `organizacion` (y la parte de `catalogo` que necesite).
+

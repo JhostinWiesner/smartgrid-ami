@@ -1,0 +1,13 @@
+# Perfil «precarga»: comando aparte que carga la telemetría del año con COPY y termina (sin servidor web).
+#   TELEMETRIA_CSV=/ruta/telemetria_ami_piloto.csv SPRING_PROFILES_ACTIVE=precarga java -jar monolito-base.jar
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+
+smartgrid:
+  precarga:
+    csv: ${TELEMETRIA_CSV:}
+    truncar: ${PRECARGA_TRUNCAR:false}
+    filas-por-bloque: ${PRECARGA_FILAS_POR_BLOQUE:10000000}
+    salir-al-terminar: true

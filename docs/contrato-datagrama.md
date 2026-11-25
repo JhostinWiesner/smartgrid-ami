@@ -50,7 +50,10 @@ existe y se pueden filtrar por el prefijo `SYN-`. No forman parte de la topolog�
   "datagramas": [ { "...": "datagrama" }, { "...": "datagrama" } ]
 }
 ```
-`datagramas` no vacío. El tamaño máximo lo fija el backend (por defecto 1000).
+`datagramas` no vacío y **con un máximo de 1000 datagramas por lote (inclusive)**. Un lote mayor se rechaza completo con
+`400`, que el emisor trata como rechazo permanente (sin reintentos) y perdería los datos: por eso los emisores no
+deben superarlo. El simulador rechaza `--lote` mayor que 1000 y fragmenta los lotes de un transformador por encima de
+ese tamaño (con k=100 un transformador emite 900 datagramas por intervalo: cabe en un lote).
 El emisor arma un lote por transformador (el concentrador de cada transformador agrupa las lecturas de sus
 medidores y de su macromedidor); si supera el tamaño máximo se fragmenta en varios lotes.
 
@@ -119,7 +122,8 @@ Respuesta `200 OK`:
 - **rechazado**: inválido (campo faltante, dispositivo/transformador inexistente, formato) y no se
   reintenta. Un datagrama sin `id` legible se informa con `id: null`.
 
-Errores del lote completo: `400` (JSON inválido o lote vacío/demasiado grande), `503` (no disponible;
+Errores del lote completo: `400` (JSON inválido o lote vacío/demasiado grande), `415` (`Content-Type` distinto de
+`application/json`: el emisor lo trata como **rechazo permanente**, sin reintentos, igual que un `400`), `503` (no disponible;
 el emisor reintenta con backoff).
 
 ### `POST /api/v1/reportes-campo`

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record Transformador(String id, String circuitoId, String macromedidorId, BigDecimal capacidadKva,
-                            String barrio, List<String> medidorIds) {
+                            double latitud, double longitud, String barrio, List<String> medidorIds) {
 
     public Transformador {
         medidorIds = List.copyOf(medidorIds);

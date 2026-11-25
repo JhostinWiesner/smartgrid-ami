@@ -1,0 +1,52 @@
+# Monolito: la aplicación y su PostgreSQL (una sola base). Desde la raíz del repositorio:
+#   ./gradlew :monolito-base:bootJar
+#   docker compose -f docker/monolito/docker-compose.yml up -d --build
+#
+# Precarga del año (una sola vez; el archivo de 47 GB NO está en el repositorio):
+#   docker compose -f docker/monolito/docker-compose.yml run --rm \
+#     -e SPRING_PROFILES_ACTIVE=precarga -e TELEMETRIA_CSV=/telemetria/telemetria_ami_piloto.csv \
+#     -v /ruta/al/directorio:/telemetria:ro app
+#
+# La base usa la MISMA configuración que el distribuido (docker/postgres/postgresql.conf, ADR 0015).
+# shared_buffers = 4GB: Docker Desktop necesita al menos ~6 GB de memoria asignada.
+name: monolito
+
+services:
+  db:
+    image: postgres:16.6                 # versión fija
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    environment:
+      POSTGRES_DB: smartgrid
+      POSTGRES_USER: smartgrid
+      POSTGRES_PASSWORD: smartgrid
+    ports:
+      - "5433:5432"
+    shm_size: 1gb
+    volumes:
+      - monolito-datos:/var/lib/postgresql/data            # volumen con nombre
+      - ../postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartgrid -d smartgrid"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: ../..
+      dockerfile: docker/monolito/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SMARTGRID_DB_URL: jdbc:postgresql://db:5432/smartgrid
+      SMARTGRID_DB_USER: smartgrid
+      SMARTGRID_DB_PASSWORD: smartgrid
+      SMARTGRID_DATA_DIR: /app/data
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../../data:/app/data:ro
+
+volumes:
+  monolito-datos:

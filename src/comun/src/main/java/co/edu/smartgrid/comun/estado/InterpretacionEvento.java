@@ -1,6 +1,7 @@
 package co.edu.smartgrid.comun.estado;
 
 import co.edu.smartgrid.comun.modelo.EstadoOperativo;
+import co.edu.smartgrid.comun.modelo.Retencion;
 
 import java.util.Optional;
 
@@ -10,8 +11,11 @@ import java.util.Optional;
  * @param codigoRegistrado el código recibido, o {@code CODIGO_DESCONOCIDO} si no está configurado
  * @param estado           efecto sobre el estado; vacío si el código es desconocido (no cambia el estado)
  * @param desconocido      true si el código no está en la configuración (el backend debe contarlo)
- * @param prioridad        prioridad asignada (solo para códigos desconocidos: "Media")
+ * @param prioridad        prioridad configurada; para un código desconocido, "Media"; vacía para NORMAL
+ * @param categoria        categoría configurada (TECNICO, FRAUDE); vacía para NORMAL y desconocidos
+ * @param retencion        cuánto dura el estado que produce; vacía para NORMAL y desconocidos
  */
 public record InterpretacionEvento(String codigoRegistrado, Optional<EstadoOperativo> estado, boolean desconocido,
-                                   Optional<String> prioridad) {
+                                   Optional<String> prioridad, Optional<String> categoria,
+                                   Optional<Retencion> retencion) {
 }

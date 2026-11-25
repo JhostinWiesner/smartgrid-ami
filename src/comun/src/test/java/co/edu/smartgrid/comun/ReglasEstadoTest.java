@@ -54,10 +54,13 @@ class ReglasEstadoTest {
     }
 
     @Test
-    void ultimoDatagramaDefineElEstadoDelDispositivo() {
+    void ultimoDatagramaDefineElEstadoDelDispositivoSalvoLoPersistente() {
+        // por orden de medición: LAST_GASP (t10) y NORMAL (t40) dejan NORMAL, pero la sospecha de fraude persiste
         var ds = List.of(dg("2025-01-01T00:00:10Z", "LAST_GASP"), dg("2025-01-01T00:00:40Z", "NORMAL"),
                 dg("2025-01-01T00:00:00Z", "TAMPER_ALARM"));
-        assertThat(EstadoRed.estadoDispositivo(ds, reglas)).isEqualTo(NORMAL);
+        assertThat(EstadoRed.estadoDispositivo(ds, reglas)).isEqualTo(SOSPECHA_FRAUDE);
+        var sinFraude = List.of(dg("2025-01-01T00:00:10Z", "LAST_GASP"), dg("2025-01-01T00:00:40Z", "NORMAL"));
+        assertThat(EstadoRed.estadoDispositivo(sinFraude, reglas)).isEqualTo(NORMAL);
     }
 
     @Test

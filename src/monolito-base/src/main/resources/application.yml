@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: monolito-base
+  datasource:
+    url: ${SMARTGRID_DB_URL:jdbc:postgresql://localhost:5432/smartgrid}
+    username: ${SMARTGRID_DB_USER:smartgrid}
+    password: ${SMARTGRID_DB_PASSWORD:smartgrid}
+    hikari:
+      maximum-pool-size: ${SMARTGRID_DB_POOL:20}
+      # ADR 0005: todo el tiempo en UTC
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    # Las migraciones viven en comun (ADR 0015); el monolito aplica las cuatro carpetas. Las versiones son únicas
+    # entre carpetas (V1 a V7).
+    locations: >-
+      classpath:db/migration/catalogo,
+      classpath:db/migration/operacion,
+      classpath:db/migration/analitica,
+      classpath:db/migration/organizacion
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${SMARTGRID_PUERTO:8080}
+  servlet:
+    session:
+      # expiración de la sesión por inactividad
+      timeout: ${SMARTGRID_SESION_INACTIVIDAD:30m}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info
+
+smartgrid:
+  # directorio con los CSV de topología (data/)
+  data-dir: ${SMARTGRID_DATA_DIR:data}
+  consola:
+    # teselas del mapa (OpenStreetMap); sin internet se ven los marcadores sobre fondo vacío. Vacío = sin teselas
+    tiles-url: ${SMARTGRID_TILES_URL:https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+    tiles-atribucion: "&copy; colaboradores de OpenStreetMap"
+    polling-ms: ${SMARTGRID_POLLING_MS:1000}
+  seguridad:
+    bcrypt-costo: ${SMARTGRID_BCRYPT_COSTO:10}

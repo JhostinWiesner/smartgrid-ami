@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Iniciar sesión · Smart Grid AMI</title>
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+</head>
+<body>
+<div class="tarjeta">
+    <h1>Smart Grid AMI</h1>
+    <p>Centro de Operación y Distribución</p>
+    <div class="error" th:if="${param.error}">Usuario o contraseña incorrectos, o usuario inactivo.</div>
+    <div class="mensaje" th:if="${param.salio}">Sesión cerrada.</div>
+    <form th:action="@{/login}" method="post">
+        <label>Usuario <input type="text" name="username" autofocus required autocomplete="username"></label>
+        <label>Contraseña <input type="password" name="password" required autocomplete="current-password"></label>
+        <button type="submit">Entrar</button>
+    </form>
+</div>
+</body>
+</html>
