@@ -18,7 +18,8 @@ public final class Opciones {
               --velocidad=1             aceleración: 1 = tiempo real, 10 = 10x, 0 = lo más rápido posible
               --intervalo=30            segundos simulados entre lecturas
               --duracion=300            duración en segundos SIMULADOS (real = duracion / velocidad)
-              --inicio=2025-01-01T00:00:00Z   instante simulado inicial (UTC)
+              --inicio=<instante UTC>   instante simulado inicial; por defecto el instante real de arranque
+                                        (ej. 2025-01-01T00:00:00Z para reproducir una corrida)
               --k=1                     factor de escala: k=10 => 10x los dispositivos (720 x k en total)
               --lote=1000               tamaño máximo de lote (datagramas; el contrato admite hasta 1000)
               --transporte=consola      consola | archivo | http
@@ -49,7 +50,8 @@ public final class Opciones {
     public double velocidad = 1;
     public int intervaloSeg = 30;
     public long duracionSeg = 300;
-    public Instant inicio = Instant.parse("2025-01-01T00:00:00Z");
+    /** Por defecto, el instante real de arranque (UTC, a segundos): con velocidad=1 el reloj simulado es la hora real. */
+    public Instant inicio = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
     public int k = 1;
     public int tamanoLote = 1000;
     public String transporte = "consola";

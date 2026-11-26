@@ -139,6 +139,23 @@ class SimuladorIntegracionTest {
     }
 
     @Test
+    void reportesDelCsvUsanElInstanteSimuladoYConservanLaFechaOriginal() throws Exception {
+        TransporteDePrueba t = new TransporteDePrueba();
+        correr(opciones("--duracion=90", "--inicio=2026-03-01T00:00:00Z", "--evento=REPORTES_CSV@30"), t);
+        ReporteCampo fusible = t.reportes.stream().filter(x -> "REP-2025-0104".equals(x.referenciaExterna()))
+                .findFirst().orElseThrow();
+        assertThat(fusible.ocurridoEn()).isEqualTo(java.time.Instant.parse("2026-03-01T00:00:30Z"));
+        assertThat(fusible.fechaOriginal()).isEqualTo(java.time.Instant.parse("2025-01-14T09:30:00Z"));
+    }
+
+    @Test
+    void sinInicioElRelojSimuladoArrancaEnLaHoraReal() {
+        var antes = java.time.Instant.now();
+        var o = opciones("--duracion=30");
+        assertThat(o.inicio).isBetween(antes.minusSeconds(1), java.time.Instant.now());
+    }
+
+    @Test
     void corteDeRedRetieneLosLotesDelTransformadorYLosEntregaDespues() throws Exception {
         TransporteDePrueba t = new TransporteDePrueba();
         // reloj acelerado 10x con intervalo de 1 s: el corte de 10 s simulados dura ~1 s reales

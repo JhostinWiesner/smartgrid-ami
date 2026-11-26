@@ -54,6 +54,10 @@ antes. Reglas:
   transformador.
 - Un evento más antiguo que el último aplicado a la capa vigente no la modifica (reenvíos fuera de orden); los
   persistentes sí se registran siempre.
+- **Desempate por instante:** una lectura con el mismo instante que el estado vigente (`vigenteDesde`) NO lo termina;
+  solo lo hace una lectura estrictamente posterior. Un reporte de campo, en cambio, se aplica también con el mismo
+  instante, de modo que gana el empate frente a una lectura sea cual sea el orden de llegada (en el simulador, el
+  reporte y las lecturas del mismo tick comparten instante). Fijado por `RetencionEstadoTest` (comun) y `ReporteCampoTest` (monolito).
 - Los sintéticos `SYN-*` siguen el mismo camino que los reales (ADR 0012).
 
 ## Alternativas consideradas

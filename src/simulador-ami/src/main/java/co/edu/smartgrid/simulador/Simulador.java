@@ -207,7 +207,7 @@ public final class Simulador {
                         opciones.data.resolve("eventos_cuadrillas.csv"), catalogo, topologia);
                 for (ReporteCampo r : csv) {
                     var app = terminal(terminales, r.cuadrillaId()).maintenanceApp();
-                    app.submitOperation(app.reporteDeCsv(r));
+                    app.submitOperation(app.reporteDeCsv(r, ts));
                 }
             } else {
                 String clave = "evento:" + ev.inicioSeg() + ":" + ev.codigoCampo() + ":" + ev.transformadorId();

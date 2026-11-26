@@ -10,3 +10,7 @@ outbox/
 registro-emitidos*.csv
 simulador-salida/
 .vscode/
+# Salidas de IDE y de corridas locales
+bin/
+**/bin/
+salidas/

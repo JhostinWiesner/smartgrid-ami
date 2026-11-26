@@ -73,6 +73,10 @@ categoría, prioridad y efecto sobre el estado. El `estado_atencion` del CSV de 
 | `ocurridoEn` | string ISO-8601 UTC | Instante en que ocurrió el evento |
 | `emitidoEn` | string ISO-8601 UTC | Instante de emisión |
 | `referenciaExterna` | string \| ausente | Opcional: `id_reporte` del CSV cuando el simulador reproduce el dataset |
+| `fechaOriginal` | string ISO-8601 UTC \| ausente | Opcional, solo trazabilidad: fecha histórica del CSV cuando el simulador reproduce el dataset (entonces `ocurridoEn` es el instante simulado de emisión). La ingesta la acepta y no la usa para calcular el estado |
+
+`ocurridoEn` debe estar en la misma línea de tiempo que las lecturas: la ingesta descarta, para el estado vigente, lo
+anterior al dato ya aplicado, así que un reporte con fecha posterior a las lecturas impediría que estas terminen el corte.
 
 Catálogo inicial (configuración, no código): código → categoría, prioridad, estado resultante.
 

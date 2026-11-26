@@ -554,3 +554,43 @@ transformador (con advertencia) y el simulador lo usa; la ingesta del monolito s
 (prueba). Contrato: 415 documentado como rechazo permanente. `docs/monolito.md` con la sección de la corrida completa.
 Sin push.
 
+
+## 2026-11-25 — Ajuste de tiempos del simulador
+
+````text
+Ajuste de tiempos en el simulador (antes de cerrar la Fase 3):
+1. --inicio por defecto = el instante real de arranque (UTC), en lugar de 2025-01-01.
+2. Los reportes de campo reproducidos desde eventos_cuadrillas.csv usan como ocurridoEn el instante
+   simulado en que se emiten; la fecha original se conserva como trazabilidad (campo opcional fechaOriginal).
+3. Prueba en el monolito: un fusible fundido (CORTE) seguido de lecturas del mismo dispositivo termina el corte.
+4. En la consola, rotular la columna de fecha como "desde (hora de la medición)".
+Actualiza docs/simulador.md y el contrato si cambian campos.
+````
+
+Resultado: `Opciones.inicio` por defecto es `Instant.now()` (a segundos). `MaintenanceApp.reporteDeCsv(csv, ts)` pone el
+instante simulado en `ocurridoEn` y la fecha del CSV en `ReporteCampo.fechaOriginal` (nuevo campo opcional, constructor de
+8 argumentos conservado; no se persiste, la ingesta no lo usa). Pruebas: simulador (instante simulado y fecha original;
+inicio por defecto) y monolito (fusible del CSV con fecha simulada termina con la lectura siguiente; con fecha posterior
+no termina). Consola: encabezado "desde (hora de la medición)". Sin push.
+
+## 2026-11-25 — Desempate por instante y cierre de la Fase 3
+
+````text
+1. Deja explícita la regla de desempate: una lectura con el mismo instante que el estado vigente NO
+   lo termina; solo una estrictamente posterior. Agrega la prueba que lo fija y anótalo en el ADR 0008.
+2. Corre ./gradlew build completo (los cuatro módulos) y confirma que todo pasa, incluidas las pruebas
+   de extremo a extremo del monolito.
+3. Actualiza el conteo de pruebas en AGENTS.md y cierra la Fase 3 en el registro del Anexo IAG.
+````
+
+Resultado: el código hacía lo contrario (`esMasNuevo` con `>=`: un empate sí terminaba el estado). `ReglasEstado.aplicarDatagrama`
+exige ahora un instante estrictamente posterior (`esPosterior`); `aplicarReporte` conserva `>=`, así el reporte gana el empate
+en cualquier orden de llegada. Efecto colateral: dos datagramas con el mismo instante para el mismo dispositivo ya no se pisan
+(queda el primero). ADR 0008 actualizado. Pruebas nuevas: 2 en `RetencionEstadoTest` y 1 en `ReporteCampoTest`.
+`./gradlew build`: comun 68, simulador-ami 59, monolito-base 120 (incluye `ExtremoAExtremoTest`), arquitectura-distribuida
+compila sin pruebas; 0 fallos.
+
+**Cierre de la Fase 3:** monolito-base completo (recepción, reportes de campo, consola, precarga, análisis R7, Docker, métricas,
+extremo a extremo), cargador de cuadrillas que corrige el medidor inconsistente, simulador con `--inicio` en hora real y
+reportes con instante simulado (`fechaOriginal`), y desempate por instante fijado. Pendiente fuera de esta fase: corrida con
+el dataset completo (docs/monolito.md) y la arquitectura distribuida. Sin push.

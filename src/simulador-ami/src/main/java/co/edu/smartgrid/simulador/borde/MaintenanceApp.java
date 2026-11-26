@@ -79,13 +79,15 @@ public final class MaintenanceApp {
     }
 
     /**
-     * Crea el reporte de una fila de eventos_cuadrillas.csv (ya cargada por comun) con id de esta corrida,
-     * conservando la fecha del evento y la referencia externa. La fila debe ser de esta cuadrilla.
+     * Crea el reporte de una fila de eventos_cuadrillas.csv (ya cargada por comun) con id de esta corrida.
+     * {@code ocurridoEn} es el instante simulado en que se emite (no la fecha histórica del CSV, que quedaría fuera de
+     * la línea de tiempo de las lecturas); la fecha original se conserva en {@code fechaOriginal} y la referencia en
+     * {@code referenciaExterna}. La fila debe ser de esta cuadrilla.
      */
-    public ReporteCampo reporteDeCsv(ReporteCampo csv) {
+    public ReporteCampo reporteDeCsv(ReporteCampo csv, Instant ocurridoEnSimulado) {
         return new ReporteCampo(Ids.reporte(semilla, corrida, "csv:" + csv.referenciaExterna()), csv.cuadrillaId(),
-                csv.transformadorId(), csv.medidorId(), csv.tipoEventoCampo(), csv.ocurridoEn(), reloj.instant(),
-                csv.referenciaExterna());
+                csv.transformadorId(), csv.medidorId(), csv.tipoEventoCampo(), ocurridoEnSimulado, reloj.instant(),
+                csv.referenciaExterna(), csv.ocurridoEn());
     }
 
     /** Valida el reporte (de esta cuadrilla, código del catálogo y transformador existentes), lo guarda y lo envía. */

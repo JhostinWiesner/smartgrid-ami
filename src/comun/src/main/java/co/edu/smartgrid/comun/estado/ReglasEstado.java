@@ -121,8 +121,8 @@ public final class ReglasEstado {
      * Aplica un datagrama del dispositivo. Un código desconocido no cambia nada. Cualquier datagrama conocido
      * significa que el dispositivo transmite: limpia la capa vigente (ADVERTENCIA y CORTE) y la reemplaza por el
      * estado del código, salvo que este sea NORMAL o persistente. Un código persistente (TAMPER_ALARM) sube la capa
-     * persistente. Un datagrama más antiguo que el último aplicado a la capa vigente no la modifica (reenvíos fuera
-     * de orden), pero sí puede subir la persistente.
+     * persistente. Un datagrama que no es estrictamente posterior al último aplicado a la capa vigente (más antiguo
+     * o del mismo instante; desempate del ADR 0008) no la modifica, pero sí puede subir la persistente.
      */
     public EstadoDispositivo aplicarDatagrama(EstadoDispositivo actual, String codigoEvento, Instant ts) {
         InterpretacionEvento i = interpretar(codigoEvento);
@@ -132,7 +132,7 @@ public final class ReglasEstado {
         EstadoOperativo estado = i.estado().orElseThrow();
         boolean persistente = i.retencion().filter(r -> r == Retencion.PERSISTENTE).isPresent();
         EstadoOperativo capaPersistente = persistente ? mayor(actual.persistente(), estado) : actual.persistente();
-        if (!esMasNuevo(actual, ts)) {
+        if (!esPosterior(actual, ts)) {
             return new EstadoDispositivo(actual.vigente(), capaPersistente, actual.vigenteDesde());
         }
         EstadoOperativo vigente = (persistente || estado == EstadoOperativo.NORMAL) ? EstadoOperativo.NORMAL : estado;
@@ -155,6 +155,15 @@ public final class ReglasEstado {
         return new EstadoDispositivo(estado, actual.persistente(), ocurridoEn);
     }
 
+    /**
+     * Desempate (ADR 0008): una lectura solo reemplaza la capa vigente si es ESTRICTAMENTE posterior a su
+     * {@code vigenteDesde}; con el mismo instante no la termina.
+     */
+    private static boolean esPosterior(EstadoDispositivo actual, Instant ts) {
+        return actual.vigenteDesde() == null || ts.isAfter(actual.vigenteDesde());
+    }
+
+    /** Un reporte de campo también se aplica con el mismo instante (gana el empate frente a una lectura). */
     private static boolean esMasNuevo(EstadoDispositivo actual, Instant ts) {
         return actual.vigenteDesde() == null || !ts.isBefore(actual.vigenteDesde());
     }

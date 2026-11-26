@@ -209,6 +209,24 @@ class RetencionEstadoTest {
         assertThat(efectivo(e)).isEqualTo(NORMAL);
     }
 
+    // ---- desempate por instante (ADR 0008) ------------------------------------------------------------------
+
+    @Test
+    void unaLecturaConElMismoInstanteQueElEstadoVigenteNoLoTermina() {
+        var fusible = campo.buscar("FUSIBLE_PRIMARIO_FUNDIDO").orElseThrow();
+        var e = reglas.aplicarReporte(EstadoDispositivo.NORMAL, fusible, t(30));
+        assertThat(efectivo(dg(e, "NORMAL", 30))).isEqualTo(CORTE);          // mismo instante: no termina
+        assertThat(efectivo(dg(e, "NORMAL", 29))).isEqualTo(CORTE);          // anterior: tampoco
+        assertThat(efectivo(dg(e, "NORMAL", 31))).isEqualTo(NORMAL);         // estrictamente posterior: sí
+    }
+
+    @Test
+    void unReporteConElMismoInstanteQueUnaLecturaSiSeAplica() {
+        var fusible = campo.buscar("FUSIBLE_PRIMARIO_FUNDIDO").orElseThrow();
+        var e = dg(EstadoDispositivo.NORMAL, "NORMAL", 30);
+        assertThat(efectivo(reglas.aplicarReporte(e, fusible, t(30)))).isEqualTo(CORTE);   // el reporte gana el empate
+    }
+
     // ---- persistencia de las dos capas ----------------------------------------------------------------------
 
     @Test

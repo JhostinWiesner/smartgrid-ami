@@ -43,8 +43,8 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 ## Estado actual (actualizar en cada PR)
 | Módulo | Estado | Responsable | Notas |
 |---|---|---|---|
-| comun | Fases 1 y 3 (66 pruebas en verde) | JhostinWiesner | Energía por integral (ADR 0006); retención (ADR 0008); vatios exactos, coordenadas, usuarios, migraciones V1 a V7 y cargador de cuadrillas que corrige el medidor inconsistente |
-| simulador-ami | Fase 2 completa, lista para PR (57 pruebas en verde) | JhostinWiesner | FieldTerminal por cuadrilla (con MaintenanceApp y Outbox propios), cortes por macromedidor y por terminal; ver docs/simulador.md |
-| monolito-base | Fase 3 completa (rama feat/monolito): recepción, reportes, consola, precarga, análisis, Docker, métricas y extremo a extremo | JhostinWiesner | Ver docs/monolito.md; pruebas con Testcontainers (necesita Docker) |
+| comun | Fases 1 y 3 (68 pruebas en verde) | JhostinWiesner | Energía por integral (ADR 0006); retención (ADR 0008); vatios exactos, coordenadas, usuarios, migraciones V1 a V7 y cargador de cuadrillas que corrige el medidor inconsistente |
+| simulador-ami | Fase 2 completa, lista para PR (59 pruebas en verde) | JhostinWiesner | FieldTerminal por cuadrilla (con MaintenanceApp y Outbox propios), cortes por macromedidor y por terminal; ver docs/simulador.md |
+| monolito-base | Fase 3 cerrada (rama feat/monolito, 120 pruebas en verde): recepción, reportes, consola, precarga, análisis, Docker, métricas y extremo a extremo | JhostinWiesner | Ver docs/monolito.md; pruebas con Testcontainers (necesita Docker) |
 | arquitectura-distribuida | Placeholder | Por asignar | Compila; sin implementar |
-| docs / ADR | ADR 0000–0014 y contrato (Fase 0) | JhostinWiesner | ADR 0011 en estado Propuesto |
+| docs / ADR | ADR 0000–0014 y contrato (Fase 0) | JhostinWiesner | ADR 0011 en estado Propuesto; ADR 0008 con el desempate por instante |

@@ -126,6 +126,46 @@ class ReporteCampoTest extends PruebaConBd {
         assertThat(cache.circuito("MT-01").estado()).isEqualTo(NORMAL);
     }
 
+    /**
+     * Caso de la prueba de humo: el reporte reproducido del CSV llevaba una fecha histórica posterior a las lecturas
+     * simuladas y la ingesta las descartaba por anteriores al estado vigente, así que el corte no terminaba. Con la
+     * fecha simulada de emisión (y la histórica solo como trazabilidad) las lecturas posteriores lo terminan.
+     */
+    @Test
+    void unFusibleReproducidoDelCsvConFechaSimuladaTerminaConLasLecturasSiguientes() throws Exception {
+        Instant historica = Instant.parse("2025-01-14T09:30:00Z");
+        ReporteCampo r = new ReporteCampo(UUID.randomUUID(), "CUAD-03", "T-101", "SM-0002", "FUSIBLE_PRIMARIO_FUNDIDO",
+                T0.plusSeconds(30), T0.plusSeconds(30), "REP-2025-0104", historica);
+        assertThat(enviarReporte(r).resultado()).isEqualTo("ACEPTADO");
+        assertThat(cache.estadoDispositivo("SM-0002")).isEqualTo(CORTE);
+        assertThat(((Timestamp) jdbc.queryForMap("SELECT ocurrido_en FROM operacion.evento").get("ocurrido_en"))
+                .toInstant()).isEqualTo(T0.plusSeconds(30));          // la fecha del evento es la simulada
+
+        enviar(mvc, json, List.of(dg("SM-0002", "T-101", 60, "NORMAL")));    // lectura del tick siguiente
+        assertThat(cache.estadoDispositivo("SM-0002")).isEqualTo(NORMAL);
+        assertThat(cache.transformador("T-101").estado()).isEqualTo(NORMAL);
+        assertThat(cache.circuito("MT-01").estado()).isEqualTo(NORMAL);
+        assertThat(enBd("CIRCUITO", "MT-01")).isEqualTo(NORMAL);
+    }
+
+    @Test
+    void unaLecturaConElMismoInstanteQueElReporteNoTerminaElCorteSoloUnaPosterior() throws Exception {
+        enviarReporte(reporte("FUSIBLE_PRIMARIO_FUNDIDO", "T-101", "SM-0002", 30));
+        enviar(mvc, json, List.of(dg("SM-0002", "T-101", 30, "NORMAL")));    // mismo instante: no lo termina
+        assertThat(cache.estadoDispositivo("SM-0002")).isEqualTo(CORTE);
+        assertThat(enBd("DISPOSITIVO", "SM-0002")).isEqualTo(CORTE);
+        enviar(mvc, json, List.of(dg("SM-0002", "T-101", 60, "NORMAL")));    // estrictamente posterior: sí
+        assertThat(cache.estadoDispositivo("SM-0002")).isEqualTo(NORMAL);
+    }
+
+    @Test
+    void conLaFechaHistoricaPosteriorALasLecturasElCorteNoTermina() throws Exception {
+        // lo que ocurría antes del ajuste: documenta por qué el simulador ya no envía la fecha del CSV como ocurridoEn
+        enviarReporte(reporte("FUSIBLE_PRIMARIO_FUNDIDO", "T-101", "SM-0002", 10_000));
+        enviar(mvc, json, List.of(dg("SM-0002", "T-101", 60, "NORMAL")));
+        assertThat(cache.estadoDispositivo("SM-0002")).isEqualTo(CORTE);
+    }
+
     @Test
     void sinMedidorElEstadoSeAplicaAlMacromedidorDelTransformador() throws Exception {
         enviarReporte(reporte("FUSIBLE_PRIMARIO_FUNDIDO", "T-102", null, 30));

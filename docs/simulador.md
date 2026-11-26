@@ -59,9 +59,12 @@ distinguibles, asociados a transformadores existentes y aceptados por la ingesta
     ingesta trata lo ya recibido como duplicado (idempotencia).
   - **Salida nueva u otro `--corrida`** ⇒ ids distintos: dos experimentos con la misma semilla no llegan como duplicados.
   - Los reportes reproducidos de `eventos_cuadrillas.csv` también toman su id de la corrida (`referenciaExterna` conserva el
-    `id_reporte` original).
+    `id_reporte` original). Su `ocurridoEn` es el **instante simulado** en que se emiten (no la fecha histórica del CSV,
+    que quedaría fuera de la línea de tiempo de las lecturas); la fecha del CSV va en el campo opcional `fechaOriginal`.
 - Reloj simulado: `--duracion` y los segundos de los eventos son **simulados**; `--velocidad=1` es tiempo real,
-  `10` es 10x, `0` es lo más rápido posible. `timestamp` es el instante simulado (UTC, desde `--inicio`) y
+  `10` es 10x, `0` es lo más rápido posible. `--inicio` por defecto es el **instante real de arranque** (UTC), de modo que
+  con `--velocidad=1` las fechas del mapa coinciden con la hora real; fíjelo (p. ej. `--inicio=2025-01-01T00:00:00Z`) para
+  reproducir una corrida. `timestamp` es el instante simulado (UTC, desde `--inicio`) y
   `emitidoEn` es el reloj real al generar (para medir latencia). Con `--velocidad=0` un corte de red se resuelve
   en tiempo simulado casi instantáneo (lo mismo vale para los cortes de terminal); para ver reintentos use velocidad moderada (p. ej. `--velocidad=10 --intervalo=1`).
 
