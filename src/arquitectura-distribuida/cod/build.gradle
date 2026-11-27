@@ -32,5 +32,5 @@ test {
     useJUnitPlatform()
     systemProperty 'smartgrid.data-dir', "${rootProject.projectDir}/data"
     systemProperty 'smartgrid.seguridad.bcrypt-costo', '4'
-    testLogging { events 'failed'; exceptionFormat 'full' }
+    testLogging { events 'failed'; exceptionFormat = 'full' }
 }

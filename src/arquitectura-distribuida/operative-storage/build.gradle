@@ -28,5 +28,5 @@ bootJar {
 test {
     useJUnitPlatform()
     systemProperty 'smartgrid.data-dir', "${rootProject.projectDir}/data"
-    testLogging { events 'failed'; exceptionFormat 'full' }
+    testLogging { events 'failed'; exceptionFormat = 'full' }
 }

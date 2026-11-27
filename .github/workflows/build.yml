@@ -11,5 +11,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Install ZeroC Ice compilers (slice2java)
+        run: |
+          VERSION_ID=$(lsb_release -rs)
+          if [ "$VERSION_ID" = "24.04" ]; then
+            REPO_URL="https://download.zeroc.com/ice/3.7/ubuntu24.04/ice-repo-3.7_1.0.0_all.deb"
+          else
+            REPO_URL="https://download.zeroc.com/ice/3.7/ubuntu22.04/ice-repo-3.7_1.0.0_all.deb"
+          fi
+          wget -q "$REPO_URL" -O /tmp/ice-repo.deb
+          sudo dpkg -i /tmp/ice-repo.deb
+          rm -f /tmp/ice-repo.deb
+          sudo apt-get update
+          sudo apt-get install -y zeroc-ice-compilers
+          slice2java --version
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build

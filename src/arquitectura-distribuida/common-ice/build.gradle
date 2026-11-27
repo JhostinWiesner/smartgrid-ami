@@ -5,7 +5,7 @@ plugins {
 def sliceDir = file("${projectDir}/../slice")
 def generatedSliceDir = layout.buildDirectory.dir("generated/slice/java")
 
-def slice2javaBin = ['/usr/local/bin/slice2java', '/opt/homebrew/bin/slice2java']
+def slice2javaBin = ['/usr/local/bin/slice2java', '/opt/homebrew/bin/slice2java', '/usr/bin/slice2java']
         .find { file(it).exists() } ?: 'slice2java'
 
 tasks.register('compileSlice', Exec) {
