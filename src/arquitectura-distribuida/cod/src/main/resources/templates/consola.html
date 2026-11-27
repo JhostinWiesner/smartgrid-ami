@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Consola R4 · Smart Grid AMI</title>
+    <link rel="stylesheet" th:href="@{/vendor/leaflet/leaflet.css}">
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+    <link rel="stylesheet" th:href="@{/css/consola.css}">
+</head>
+<body class="consola">
+<div th:replace="~{fragmentos :: barra}"></div>
+<div class="contenedor">
+    <div id="mapa" th:data-tiles="${tilesUrl}" th:data-atribucion="${tilesAtribucion}"
+         th:data-polling="${pollingMs}" th:data-login="@{/login}" th:data-api="@{/api/v1/estado}"></div>
+    <aside class="panel">
+        <h1 th:text="${alcance}">Mis circuitos</h1>
+        <p class="actualizado" id="actualizado" aria-live="polite">Conectando…</p>
+        <ul class="leyenda">
+            <li><span class="punto normal"></span> Normal</li>
+            <li><span class="punto advertencia"></span> Advertencia</li>
+            <li><span class="punto corte"></span> Corte</li>
+            <li><span class="punto sospecha"></span> Sospecha de fraude</li>
+        </ul>
+        <h2>Circuitos</h2>
+        <div id="circuitos"></div>
+        <h2>Transformadores con novedad</h2>
+        <table id="novedades">
+            <thead><tr><th>Transformador</th><th>Estado</th><th>desde (hora de la medición)</th></tr></thead>
+            <tbody></tbody>
+        </table>
+    </aside>
+</div>
+<script th:src="@{/vendor/leaflet/leaflet.js}"></script>
+<script th:src="@{/js/consola.js}"></script>
+</body>
+</html>

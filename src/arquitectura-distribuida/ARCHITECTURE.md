@@ -1,0 +1,35 @@
+# Arquitectura Distribuida — Smart Grid AMI
+
+Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) basada en **ZeroC Ice (`3.7.10`)**, **Apache Kafka (`3.7.1`)**, **Spring Boot (`3.5.16`)** y **PostgreSQL 16.6**, conservando intacta la lógica de dominio en `src/comun`.
+
+## 1. Módulos implementados
+
+| Módulo Gradle | Nodo del diagrama | Entorno | Responsabilidad |
+|---|---|---|---|
+| `common-ice` | Contratos Slice | Java 17 + Ice | Compila `slice/*.ice` con `slice2java` y provee `IceHelper` |
+| `broker-config` | `MessageBroker` | Java 17 + Kafka | Constantes de tópicos (`KafkaTopics`), DTOs (`KafkaEvents`) y `kafka/topics.sh` |
+| `ingestion` | `Ingestion` | JVM-17 puro + Ice | `TelemetryIngestorI`, `IngestionProxy`, `DatagramBatchValidator`, `IdempotentReceiver`, `KafkaEventProducer` |
+| `processing` | `TelemetryProcessing` | Spring Boot + Ice + Kafka | `TelemetryEventProcessor`, `Pipeline` (6 etapas), `PersistenceAPI` (JDBC/Ice), `NetworkStateCache`, `StatePublisher` |
+| `cod` | `COD` | Spring Boot + Tomcat + Ice | `MonitoringObserverI`, `SseEmitterManager` (SSE), `ConsoleController`, `EstadoController`, `UsersManagement` (`OrganizationDB`) |
+| `operative-storage` | `OperativeStorage` | Spring Boot + Ice + PostgreSQL | `PersistenceServiceI` expone `PersistenceAPI` como servant Ice sobre `catalogo` y `operacion` |
+
+## 2. Contratos Slice (`src/arquitectura-distribuida/slice/`)
+
+- `Telemetry.ice`: `TelemetryIngestor.submitDatagramBatch` y `submitFieldReport` (síncronos).
+- `StateObserver.ice`: `StatePublisher.subscribe` / `unsubscribe` (síncrono) y `MonitoringObserver.notifyStateChange` (asíncrono AMI).
+- `Persistence.ice`: `PersistenceService` (`insertNewReadings`, `insertEvents`, `insertEventIfNew`, `saveStates`, `recordStateChanges`, `loadAllStates`).
+- `Analytics.ice`: esbozo para fase futura Master-Worker (`ReportsCoordinator`, `AnalyticsWorkerCallback`).
+
+## 3. Tópicos Kafka y semántica de entrega
+
+| Tópico | Clave de partición | Propósito |
+|---|---|---|
+| `telemetria` | `transformadorId` | Datagramas regulares |
+| `eventos-criticos` | `transformadorId` | Datagramas con prioridad `Crítica` (`LAST_GASP`, `TAMPER_ALARM`) |
+| `reportes-campo` | `transformadorId` | Reportes de cuadrillas |
+
+- **Emisor → Ingestion:** síncrono por Ice; at-least-once con `Outbox`.
+- **Ingestion → Kafka:** productor idempotente (`acks=all`, `enable.idempotence=true`).
+- **Kafka → Processing:** commit manual (`AckMode.MANUAL_IMMEDIATE`) solo después de confirmar la transacción en BD.
+- **Processing → OperativeStorage:** `ON CONFLICT (datagrama_id) DO NOTHING` garantiza idempotencia.
+- **Processing → COD:** callback asíncrono Ice (`notifyStateChangeAsync`); el COD entrega actualizaciones en tiempo real a los navegadores vía **SSE** (`/api/v1/estado/stream`), filtradas por los circuitos asignados al operador.

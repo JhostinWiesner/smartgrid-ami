@@ -14,9 +14,10 @@
 | 0008 | [Códigos de evento y estados en configuración](0008-codigos-evento-y-estados.md) | Aceptado |
 | 0009 | [Monolito síncrono sin colas, consola por polling](0009-monolito-sincrono-polling.md) | Aceptado |
 | 0010 | [JDBC + COPY + Flyway + PostgreSQL 16 (sin JPA)](0010-persistencia-jdbc-copy-flyway.md) | Aceptado |
-| 0011 | [Kafka en la arquitectura distribuida](0011-kafka-arquitectura-distribuida.md) | Propuesto |
+| 0011 | [Kafka en la arquitectura distribuida](0011-kafka-arquitectura-distribuida.md) | Aceptado |
 | 0012 | [Dispositivos sintéticos para ráfagas y precarga del año con medición aparte](0012-dispositivos-sinteticos-y-precarga.md) | Aceptado |
 | 0013 | [Trade-off aceptado: PersistenceAPI como límite conocido](0013-persistenceapi-limite-conocido.md) | Aceptado |
 | 0014 | [Resultados de R7 expuestos hacia la COD](0014-resultados-r7-hacia-cod.md) | Aceptado |
 | 0015 | [Esquema de base de datos compartido](0015-esquema-base-de-datos.md) | Aceptado |
 | 0016 | [Monolito: dependencias y decisiones de implementación](0016-monolito-dependencias-y-decisiones.md) | Aceptado |
+| 0017 | [ZeroC Ice como middleware RPC en la arquitectura distribuida](0017-zeroc-ice-middleware.md) | Aceptado |

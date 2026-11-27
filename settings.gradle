@@ -4,3 +4,16 @@ rootProject.name = 'smartgrid-ami'
     include m
     project(":${m}").projectDir = file("src/${m}")
 }
+
+[
+    'arquitectura-distribuida:common-ice',
+    'arquitectura-distribuida:broker-config',
+    'arquitectura-distribuida:ingestion',
+    'arquitectura-distribuida:processing',
+    'arquitectura-distribuida:cod',
+    'arquitectura-distribuida:operative-storage'
+].each { m ->
+    include m
+    def name = m.split(':')[1]
+    project(":${m}").projectDir = file("src/arquitectura-distribuida/${name}")
+}

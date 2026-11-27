@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Asignaciones · Smart Grid AMI</title>
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+</head>
+<body>
+<div th:replace="~{fragmentos :: barra}"></div>
+<main>
+    <h1>Asignación de operadores a circuitos</h1>
+    <div class="mensaje" th:if="${mensaje}" th:text="${mensaje}"></div>
+    <div class="error" th:if="${error}" th:text="${error}"></div>
+
+    <table>
+        <thead><tr><th>Operador</th><th>Nombre</th><th>Usuario</th><th>Circuitos asignados</th></tr></thead>
+        <tbody>
+        <tr th:each="o : ${operadores}">
+            <td th:text="${o.operadorId}">OP-01</td>
+            <td th:text="${o.nombre}">Operador 01</td>
+            <td th:text="${o.usuarioId}">op01</td>
+            <td>
+                <form th:each="c : ${o.circuitos}" th:action="@{/admin/asignaciones/eliminar}" method="post"
+                      style="display:inline">
+                    <input type="hidden" name="operadorId" th:value="${o.operadorId}">
+                    <input type="hidden" name="circuitoId" th:value="${c}">
+                    <span th:text="${c}">MT-01</span>
+                    <button type="submit" class="secundario" title="Quitar">×</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Asignar un circuito</h2>
+    <form class="fila" th:action="@{/admin/asignaciones}" method="post">
+        <label>Operador
+            <select name="operadorId"><option th:each="o : ${operadores}" th:value="${o.operadorId}"
+                                              th:text="${o.operadorId + ' · ' + o.nombre}"></option></select>
+        </label>
+        <label>Circuito
+            <select name="circuitoId"><option th:each="c : ${circuitos}" th:value="${c}" th:text="${c}"></option></select>
+        </label>
+        <button type="submit">Asignar</button>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+}
+
+def sliceDir = file("${projectDir}/../slice")
+def generatedSliceDir = layout.buildDirectory.dir("generated/slice/java")
+
+def slice2javaBin = ['/usr/local/bin/slice2java', '/opt/homebrew/bin/slice2java']
+        .find { file(it).exists() } ?: 'slice2java'
+
+tasks.register('compileSlice', Exec) {
+    inputs.dir(sliceDir)
+    outputs.dir(generatedSliceDir)
+    doFirst {
+        generatedSliceDir.get().asFile.mkdirs()
+    }
+    commandLine(
+        slice2javaBin,
+        '--output-dir', generatedSliceDir.get().asFile.absolutePath,
+        '-I', sliceDir.absolutePath,
+        *fileTree(sliceDir).matching { include '*.ice' }.files.collect { it.absolutePath }.sort()
+    )
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir generatedSliceDir
+        }
+    }
+}
+
+compileJava.dependsOn(tasks.named('compileSlice'))
+
+dependencies {
+    api 'com.zeroc:ice:3.7.10'
+}

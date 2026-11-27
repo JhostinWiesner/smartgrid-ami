@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: telemetry-processing
+  datasource:
+    url: ${SMARTGRID_DB_URL:jdbc:postgresql://localhost:5434/smartgrid}
+    username: ${SMARTGRID_DB_USER:smartgrid}
+    password: ${SMARTGRID_DB_PASSWORD:smartgrid}
+    hikari:
+      maximum-pool-size: ${SMARTGRID_DB_POOL:20}
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    locations: >-
+      classpath:db/migration/catalogo,
+      classpath:db/migration/operacion
+  kafka:
+    bootstrap-servers: ${SMARTGRID_KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: telemetry-processing-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 1000
+      fetch-min-size: 16384
+      fetch-max-wait: 100ms
+      properties:
+        max.partition.fetch.bytes: 4194304
+    listener:
+      ack-mode: manual_immediate
+      concurrency: ${SMARTGRID_PROCESSING_CONCURRENCY:4}
+
+smartgrid:
+  data-dir: ${SMARTGRID_DATA_DIR:data}
+  processing:
+    ice-endpoints: ${SMARTGRID_PROCESSING_ICE_ENDPOINTS:tcp -h 0.0.0.0 -p 10001}
+    persistence-mode: ${SMARTGRID_PERSISTENCE_MODE:jdbc}
+    operative-storage-proxy: ${SMARTGRID_OPERATIVE_STORAGE_PROXY:PersistenceService:tcp -h localhost -p 10003}

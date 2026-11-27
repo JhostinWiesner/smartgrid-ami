@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: cod
+  datasource:
+    url: ${SMARTGRID_DB_URL:jdbc:postgresql://localhost:5434/smartgrid}
+    username: ${SMARTGRID_DB_USER:smartgrid}
+    password: ${SMARTGRID_DB_PASSWORD:smartgrid}
+    hikari:
+      maximum-pool-size: ${SMARTGRID_DB_POOL:20}
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    locations: >-
+      classpath:db/migration/catalogo,
+      classpath:db/migration/organizacion
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${SMARTGRID_COD_PUERTO:8081}
+  servlet:
+    session:
+      timeout: ${SMARTGRID_SESION_INACTIVIDAD:30m}
+
+smartgrid:
+  data-dir: ${SMARTGRID_DATA_DIR:data}
+  consola:
+    tiles-url: ${SMARTGRID_TILES_URL:https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+    tiles-atribucion: "&copy; colaboradores de OpenStreetMap"
+    polling-ms: ${SMARTGRID_POLLING_MS:5000}
+  seguridad:
+    bcrypt-costo: ${SMARTGRID_BCRYPT_COSTO:10}
+  cod:
+    observer-id: ${SMARTGRID_COD_OBSERVER_ID:cod-1}
+    ice-endpoints: ${SMARTGRID_COD_ICE_ENDPOINTS:tcp -h 0.0.0.0 -p 10002}
+    state-publisher-proxy: ${SMARTGRID_STATE_PUBLISHER_PROXY:StatePublisher:tcp -h localhost -p 10001}
+    subscribe-retry-ms: ${SMARTGRID_SUBSCRIBE_RETRY_MS:5000}

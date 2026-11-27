@@ -1,0 +1,25 @@
+plugins {
+    id 'application'
+}
+
+application {
+    mainClass = 'co.edu.smartgrid.distribuida.ingestion.IngestionApp'
+}
+
+dependencies {
+    implementation project(':comun')
+    implementation project(':arquitectura-distribuida:common-ice')
+    implementation project(':arquitectura-distribuida:broker-config')
+
+    implementation 'org.slf4j:slf4j-api:2.0.16'
+    runtimeOnly 'ch.qos.logback:logback-classic:1.5.16'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testImplementation 'org.assertj:assertj-core:3.27.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'smartgrid.data-dir', "${rootProject.projectDir}/data"
+}

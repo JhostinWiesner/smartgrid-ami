@@ -8,6 +8,7 @@ import co.edu.smartgrid.simulador.transporte.Transporte;
 import co.edu.smartgrid.simulador.transporte.TransporteArchivo;
 import co.edu.smartgrid.simulador.transporte.TransporteConsola;
 import co.edu.smartgrid.simulador.transporte.TransporteHttp;
+import co.edu.smartgrid.simulador.transporte.TransporteIce;
 
 import java.time.Clock;
 import java.util.Locale;
@@ -55,6 +56,7 @@ public final class Main {
     private static Transporte crearTransporte(Opciones o) {
         return switch (o.transporte) {
             case "http" -> new TransporteHttp(o.url);
+            case "ice" -> new TransporteIce(o.iceProxy);
             case "archivo" -> new TransporteArchivo(o.salida);
             default -> new TransporteConsola(System.out, o.verboso);
         };

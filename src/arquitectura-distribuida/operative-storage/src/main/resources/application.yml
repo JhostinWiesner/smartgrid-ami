@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: operative-storage
+  datasource:
+    url: ${SMARTGRID_DB_URL:jdbc:postgresql://localhost:5434/smartgrid}
+    username: ${SMARTGRID_DB_USER:smartgrid}
+    password: ${SMARTGRID_DB_PASSWORD:smartgrid}
+    hikari:
+      maximum-pool-size: ${SMARTGRID_DB_POOL:20}
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    locations: >-
+      classpath:db/migration/catalogo,
+      classpath:db/migration/operacion
+
+smartgrid:
+  operative-storage:
+    ice-endpoints: ${SMARTGRID_OPERATIVE_STORAGE_ICE_ENDPOINTS:tcp -h 0.0.0.0 -p 10003}

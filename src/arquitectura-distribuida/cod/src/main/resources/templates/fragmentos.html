@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Barra común: navegación según el rol (atributos de PlantillaAdvice) y cierre de sesión (POST con CSRF). -->
+<header class="barra" th:fragment="barra">
+    <span class="titulo">Smart Grid AMI</span>
+    <a th:if="${verConsola}" th:href="@{/consola}">Consola R4</a>
+    <a th:if="${verR7}" th:href="@{/consola/r7}">Balance R7</a>
+    <a th:if="${verAdmin}" th:href="@{/admin/usuarios}">Usuarios</a>
+    <a th:if="${verAdmin}" th:href="@{/admin/asignaciones}">Asignaciones</a>
+    <form th:action="@{/logout}" method="post">
+        <span th:text="${usuario}">usuario</span>
+        <button type="submit" class="secundario">Cerrar sesión</button>
+    </form>
+</header>
+</body>
+</html>

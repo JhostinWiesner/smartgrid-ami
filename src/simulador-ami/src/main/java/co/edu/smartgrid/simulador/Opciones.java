@@ -22,8 +22,9 @@ public final class Opciones {
                                         (ej. 2025-01-01T00:00:00Z para reproducir una corrida)
               --k=1                     factor de escala: k=10 => 10x los dispositivos (720 x k en total)
               --lote=1000               tamaño máximo de lote (datagramas; el contrato admite hasta 1000)
-              --transporte=consola      consola | archivo | http
+              --transporte=consola      consola | archivo | http | ice
               --url=http://localhost:8080     base del endpoint (transporte http)
+              --ice-proxy=TelemetryIngestor:tcp -h localhost -p 10000   proxy Ice (transporte ice)
               --salida=simulador-salida directorio de salidas (archivo, outbox, registro)
               --outbox=<dir>|memoria    por defecto <salida>/outbox (macro/<MACRO-T-xxx>/ y terminal/<CUAD-0x>/)
               --registro=<archivo>      por defecto <salida>/registro-emitidos.csv
@@ -56,6 +57,7 @@ public final class Opciones {
     public int tamanoLote = 1000;
     public String transporte = "consola";
     public String url = "http://localhost:8080";
+    public String iceProxy = "TelemetryIngestor:tcp -h localhost -p 10000";
     public Path salida = Path.of("simulador-salida");
     public String outbox;
     public Path registro;
@@ -103,6 +105,7 @@ public final class Opciones {
                     case "lote" -> o.tamanoLote = Integer.parseInt(v);
                     case "transporte" -> o.transporte = v;
                     case "url" -> o.url = v;
+                    case "ice-proxy" -> o.iceProxy = v;
                     case "salida" -> o.salida = Path.of(v);
                     case "outbox" -> o.outbox = v;
                     case "registro" -> o.registro = Path.of(v);
@@ -175,7 +178,7 @@ public final class Opciones {
         if (fraudeFraccion < 0 || fraudeFraccion >= 1) {
             throw new IllegalArgumentException("--fraude-fraccion debe estar en [0, 1)");
         }
-        if (!List.of("consola", "archivo", "http").contains(transporte)) {
+        if (!List.of("consola", "archivo", "http", "ice").contains(transporte)) {
             throw new IllegalArgumentException("Transporte desconocido: " + transporte);
         }
     }
