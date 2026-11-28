@@ -13,7 +13,7 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 - `src/monolito-base` — backend síncrono (línea base experimental).
 - `src/arquitectura-distribuida` — backend con patrones.
 - `data/` — CSV de topología, referencia y muestras. `model/` — modelos. `docker/` — infraestructura.
-- `scripts/` — `sala/` (despliegue), `metricas/` y `pruebas/` (P1–P6).
+- `scripts/` — `sala/` (despliegue), `metricas/` y `pruebas/` (P1–P7).
 - `docs/` — `arquitectura.md`, `contrato-datagrama.md`, `adr/`, `diagramas/`, `anexo-iag/`.
 
 ## Requisitos y comandos

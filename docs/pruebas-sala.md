@@ -9,6 +9,7 @@ Cómo ejecutar el [plan experimental](plan-experimental.md). Requisitos: [despli
 |---|---|
 | `p1-escalones.sh` … `p5-notificacion.sh` | Una prueba completa (3 repeticiones por defecto, ambas implementaciones) y su agregación en `DIR_SALIDAS/pN/` |
 | `p6-nuevo-evento.sh --impl=mono\|dist` | Carga nominal mientras se despliega a mano; se marca con `marcar-evento.sh` |
+| `p7-analisis.sh [--workers=N]` | **Propuesta** ([plan-experimental.md](plan-experimental.md)): lanza el análisis anual en el monolito o en la COD, espera, verifica las 960 filas con `verificar_r7.py` y agrega duración, aceleración y eficiencia (`agregar_p7.py`). No precarga ni reinicia nada |
 | `corrida.sh` | Una corrida: limpia datos (SQL, tópicos de Kafka y reinicio de procesos para vaciar la caché), arranca la configuración, escribe `config.env` (instancias por nodo, pools, commit de cada máquina), corre el simulador (semilla 42, Ice), espera el drenado, concilia y calcula métricas |
 | `matar.sh` | SIGKILL a un nodo en el segundo indicado y anota `FALLA` en `eventos.csv` (`--reiniciar-tras` anota `REINICIO`) |
 | `marcar-evento.sh` | Anota un instante a mano en `eventos.csv` |

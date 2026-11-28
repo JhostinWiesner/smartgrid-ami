@@ -695,3 +695,8 @@ mismo JSON del monolito y vista `/consola/r7`. Compose: servicio `dw` (perfil `d
 `WorkerTest` (5), `R7DistribuidoTest` (4; **960 filas de la referencia y los 5 críticos con 1 worker, con 2 y con un worker
 colgado**), `AnalisisR7Test` (10) y 10 comprobaciones nuevas de `probar-lib.sh`. No se ejecutó con el archivo de 47 GB ni se midió.
 
+**Fase D (preparación de P7, sin mediciones):** `scripts/pruebas/p7-analisis.sh` (lanza el análisis con HTTP Basic en el monolito o en
+la COD, espera, verifica contra la referencia y registra la duración), `verificar_r7.py` (8 pruebas) y `agregar_p7.py` (3 pruebas),
+ambos en el workflow. Probado contra una API de R7 de mentira (resultado correcto: OK; resultado alterado: DIFERENCIAS); **no se
+ejecutó contra los nodos reales ni se midió nada**. La definición de P7 en `plan-experimental.md` es una propuesta pendiente de validar.
+

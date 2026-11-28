@@ -31,5 +31,9 @@ jobs:
         run: |
           python3 scripts/metricas/pruebas/test_analisis.py
           bash scripts/metricas/pruebas/probar-conciliacion.sh
+      - name: Pruebas de los scripts de P7
+        run: |
+          python3 scripts/pruebas/test_verificar_r7.py
+          python3 scripts/pruebas/test_agregar_p7.py
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build
