@@ -19,7 +19,7 @@ Opciones comunes: `--impl=mono|dist|ambas`, `--repeticiones`, `--rep-desde`, `--
 
 ## Resultados
 `DIR_SALIDAS/<impl>-<prueba>-<config>-r<n>/`: `config.env`, `eventos.csv`, `registro-emitidos.csv`, `metricas/` (`throughput.csv`,
-`recepcion.csv`, `latencia.csv`, `conciliacion.csv`, `retenidos.csv`, `recuperacion.csv`, `resumen.csv/.txt`), `recursos/<máquina>/`
+`recepcion.csv`, `latencia.csv`, `latencia-por-segundo.csv`, `latencia-histograma.csv`, `conciliacion.csv`, `retenidos.csv`, `recuperacion.csv`, `resumen.csv/.txt`), `recursos/<máquina>/`
 y, en P5, `e3/`. Por prueba: `DIR_SALIDAS/pN/corridas-pN.csv` y `promedios-pN.csv`; P1 deja la carga de saturación y P2 el escalado.
 Las métricas se calculan con `scripts/metricas/` (`metricas-corrida.sh`, `escalones.sh`, `muestrear-recursos.sh`).
 

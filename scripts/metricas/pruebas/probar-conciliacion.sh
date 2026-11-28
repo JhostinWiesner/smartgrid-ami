@@ -90,12 +90,20 @@ r="$SALIDAS/prueba/metricas/retenidos.csv"
 [ "$(awk -F, 'NR == 2 {print $2}' "$r")" = "3" ] && echo "  ok   lecturas_retenidas = 3" || { echo "  FALLA lecturas_retenidas"; FALLOS=$((FALLOS + 1)); }
 tras="$(awk -F, 'NR == 2 {print $3}' "$r")"
 awk -v t="$tras" 'BEGIN { exit !(t >= 49 && t <= 60) }' && echo "  ok   lecturas registradas $tras s después de la recuperación"   || { echo "  FALLA tiempo de registro de lo retenido: $tras"; FALLOS=$((FALLOS + 1)); }
-for f in throughput.csv latencia.csv resumen.csv resumen.txt recuperacion.csv; do
+for f in throughput.csv latencia.csv latencia-por-segundo.csv latencia-histograma.csv resumen.csv resumen.txt recuperacion.csv; do
   [ -s "$SALIDAS/prueba/metricas/$f" ] && printf '  ok   se generó %s\n' "$f" || { printf '  FALLA falta %s\n' "$f"; FALLOS=$((FALLOS + 1)); }
 done
 p95="$(awk -F, 'NR == 2 {print $3}' "$SALIDAS/prueba/metricas/latencia.csv")"
 awk -v p="$p95" 'BEGIN { exit !(p >= 200 && p <= 200000) }' && printf '  ok   latencia p95 = %s ms\n' "$p95" \
   || { printf '  FALLA latencia p95 inesperada: %s\n' "$p95"; FALLOS=$((FALLOS + 1)); }
+# el histograma tiene 13 rangos y sus conteos suman las muestras de latencia.csv
+h="$SALIDAS/prueba/metricas/latencia-histograma.csv"
+[ "$(awk 'END {print NR - 1}' "$h")" = "13" ] && echo "  ok   histograma con 13 rangos" || { echo "  FALLA rangos del histograma"; FALLOS=$((FALLOS + 1)); }
+[ "$(awk -F, 'NR > 1 {s += $3} END {print s}' "$h")" = "$(awk -F, 'NR == 2 {print $1}' "$SALIDAS/prueba/metricas/latencia.csv")" ] \
+  && echo "  ok   histograma suma las muestras de latencia.csv" || { echo "  FALLA suma del histograma"; FALLOS=$((FALLOS + 1)); }
+# latencia por segundo: una fila por segundo de throughput.csv y la misma cantidad de lecturas
+[ "$(awk 'END {print NR}' "$SALIDAS/prueba/metricas/latencia-por-segundo.csv")" = "$(awk 'END {print NR}' "$SALIDAS/prueba/metricas/throughput.csv")" ] \
+  && echo "  ok   latencia por segundo con los mismos segundos que throughput.csv" || { echo "  FALLA segundos de latencia-por-segundo.csv"; FALLOS=$((FALLOS + 1)); }
 [ "$(awk -F, '$1 == "perdidas" {print $2}' "$SALIDAS/prueba/metricas/resumen.csv")" = "2" ] \
   && echo "  ok   perdidas = 2 (1 faltante + 1 sin confirmar ausente)" || { echo "  FALLA perdidas"; FALLOS=$((FALLOS + 1)); }
 

@@ -11,7 +11,9 @@
 #   --salida=DIR           carpeta de resultados (por defecto DIR_SALIDAS/NOMBRE/metricas)
 #
 # Genera: throughput.csv (por segundo de persistido_en), recepcion.csv (por segundo de recibido_en), latencia.csv (p50/p95/p99 de
-# persistido_en − emitido_en), conciliacion.csv (incluye los eventos críticos registrados una vez), retenidos.csv (si se da
+# persistido_en − emitido_en), latencia-por-segundo.csv (los mismos percentiles por segundo de persistido_en, con el
+# calentamiento incluido para poder graficarlo), latencia-histograma.csv (cuántas lecturas caen en cada rango de latencia, sin
+# el calentamiento), conciliacion.csv (incluye los eventos críticos registrados una vez), retenidos.csv (si se da
 # --recuperacion-seg), recuperacion.csv (si hay evento FALLA), resumen.csv y resumen.txt.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib-metricas.sh"
@@ -74,6 +76,31 @@ psql_bd -c "COPY (
            round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ms)::numeric, 1) AS p99_ms,
            round(max(ms)::numeric, 1) AS max_ms, round(avg(ms)::numeric, 1) AS media_ms FROM m
     ) TO STDOUT WITH (FORMAT csv, HEADER true)" > "$salida/latencia.csv"
+
+# 2b. latencia por segundo de persistido_en (todas las lecturas; el calentamiento se distingue en la gráfica por su instante)
+psql_bd -c "COPY (
+    SELECT to_char(date_trunc('second', persistido_en), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS segundo, count(*) AS n,
+           round(percentile_cont(0.50) WITHIN GROUP (ORDER BY ms)::numeric, 1) AS p50_ms,
+           round(percentile_cont(0.95) WITHIN GROUP (ORDER BY ms)::numeric, 1) AS p95_ms,
+           round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ms)::numeric, 1) AS p99_ms,
+           round(max(ms)::numeric, 1) AS max_ms
+      FROM (SELECT persistido_en, extract(epoch FROM (persistido_en - emitido_en)) * 1000 AS ms FROM operacion.lectura) l
+     GROUP BY 1 ORDER BY 1) TO STDOUT WITH (FORMAT csv, HEADER true)" > "$salida/latencia-por-segundo.csv"
+
+# 2c. histograma de latencia, sin los primeros $descartar s (para la distribución y la curva acumulada). Rangos [desde, hasta)
+#     en ms; el último no tiene tope. Las latencias negativas (relojes desfasados) no entran, ya se avisó arriba.
+psql_bd -c "COPY (
+    WITH t0 AS (SELECT min(persistido_en) AS t FROM operacion.lectura),
+         m AS (SELECT extract(epoch FROM (persistido_en - emitido_en)) * 1000 AS ms
+                 FROM operacion.lectura, t0
+                WHERE persistido_en >= t0.t + make_interval(secs => $descartar)),
+         e AS (SELECT ARRAY[0, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000, 60000]::float8[] AS b)
+    SELECT e.b[i]::bigint AS desde_ms,
+           CASE WHEN i < array_length(e.b, 1) THEN e.b[i + 1]::bigint END AS hasta_ms,
+           count(m.ms) AS n
+      FROM e CROSS JOIN generate_subscripts(e.b, 1) AS i
+      LEFT JOIN m ON width_bucket(m.ms, e.b) = i
+     GROUP BY i, e.b ORDER BY i) TO STDOUT WITH (FORMAT csv, HEADER true)" > "$salida/latencia-histograma.csv"
 
 # 3. conciliación: registro-emitidos.csv contra operacion.lectura y operacion.evento
 {
