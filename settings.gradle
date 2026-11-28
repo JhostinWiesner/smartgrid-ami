@@ -10,7 +10,9 @@ rootProject.name = 'smartgrid-ami'
     'arquitectura-distribuida:ingestion',
     'arquitectura-distribuida:processing',
     'arquitectura-distribuida:cod',
-    'arquitectura-distribuida:operative-storage'
+    'arquitectura-distribuida:operative-storage',
+    'arquitectura-distribuida:analytics',
+    'arquitectura-distribuida:worker'
 ].each { m ->
     include m
     def name = m.split(':')[1]
