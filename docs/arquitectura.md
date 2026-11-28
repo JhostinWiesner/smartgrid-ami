@@ -6,8 +6,9 @@ organiza el código y cómo se despliegan las dos implementaciones. Cada decisi�
 
 > Estado: `comun`, `simulador-ami` y `monolito-base` (ver [monolito.md](monolito.md)) están terminados. En la arquitectura
 > distribuida están implementados Ingestion, MessageBroker (Kafka), TelemetryProcessing, OperativeStorage y COD
-> (ver [src/arquitectura-distribuida/ARCHITECTURE.md](../src/arquitectura-distribuida/ARCHITECTURE.md)); Analytics y
-> Worker (R7, Master-Worker) están en desarrollo. Los pendientes están al final.
+> (ver [src/arquitectura-distribuida/ARCHITECTURE.md](../src/arquitectura-distribuida/ARCHITECTURE.md)); R7 (Analytics, Worker,
+> DataWarehouse y ETL-Ingestor, Master-Worker) también está implementado ([ADR 0019](adr/0019-r7-master-worker.md)). Los pendientes
+> están al final.
 
 ## 1. Contexto y alcance
 
@@ -223,6 +224,6 @@ una sola máquina).
 | Tema | Qué falta | Bloquea |
 |---|---|---|
 | Cambios del diagrama de despliegue (⚠) | Multiplicidad, broker replicado con ack, Observer por tópico con filtro de zona, interfaz de R7 hacia la COD, protocolos reales, FieldTerminal con Outbox | Informe (Fase 3) |
-| Analytics y Worker (R7) | ReportsCoordinator, AnalyticsWorker y ETL-Ingestor; hoy solo existe el esbozo `Analytics.ice` | E5 |
+| Análisis anual distribuido (R7) | Implementado y probado con la muestra (960 filas y críticos). Falta ejecutarlo con el archivo completo y medirlo (P7) | E5 |
 | Despliegue en varias máquinas | Endpoints y proxies ya se configuran por variable de entorno (`scripts/sala/`, [despliegue-sala.md](despliegue-sala.md)); falta probar la ejecución con varias máquinas y ssh | Mediciones en la sala |
 | Reparto del trabajo | Responsables en la tabla "Estado actual" de [AGENTS.md](../AGENTS.md) | Ambos backends |

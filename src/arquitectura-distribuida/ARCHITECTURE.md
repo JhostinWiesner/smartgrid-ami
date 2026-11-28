@@ -12,13 +12,15 @@ Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) bas
 | `processing` | `TelemetryProcessing` | Spring Boot + Ice + Kafka | `TelemetryEventProcessor`, `Pipeline` (6 etapas), `PersistenceAPI` (JDBC/Ice), `NetworkStateCache`, `StatePublisher` |
 | `cod` | `COD` | Spring Boot + Tomcat + Ice | `MonitoringObserverI`, `SseEmitterManager` (SSE), `ConsoleController`, `EstadoController`, `UsersManagement` (`OrganizationDB`) |
 | `operative-storage` | `OperativeStorage` | Spring Boot + Ice + PostgreSQL | `PersistenceServiceI` expone `PersistenceAPI` como servant Ice sobre `catalogo` y `operacion` |
+| `analytics` | `Analytics` y `ETL-Ingestor` | Spring Boot + Ice + PostgreSQL (DataWarehouse) | `ReportsCoordinatorI` y `CoordinadorAnalisis` (reparto, plazos, idempotencia), `AnalisisServicio`, `ReportsServiceI`, `AnalisisRepository`; con el perfil `precarga`, `EtlIngestor` |
+| `worker` | `Worker` (AnalyticsWorker) | Java 17 puro + Ice + JDBC | `Worker` (bucle de tareas), `LectorJdbc` (cursor en streaming de la partición de un mes), `CoordinadorIce` |
 
 ## 2. Contratos Slice (`src/contratos-ice/slice/`)
 
 - `Telemetry.ice`: `TelemetryIngestor.submitDatagramBatch` y `submitFieldReport` (síncronos).
 - `StateObserver.ice`: `StatePublisher.subscribe` / `unsubscribe` (síncrono) y `MonitoringObserver.notifyStateChange` (asíncrono AMI).
 - `Persistence.ice`: `PersistenceService` (`insertNewReadings`, `insertEvents`, `insertEventIfNew`, `saveStates`, `recordStateChanges`, `loadAllStates`).
-- `Analytics.ice`: esbozo para fase futura Master-Worker (`ReportsCoordinator`, `AnalyticsWorkerCallback`).
+- `Analytics.ice`: R7 (ADR 0019). `ReportsCoordinator` (`registerWorker`, `nextTask`, `submitPartialResult`, `reportTaskFailure`) lo usan los workers; `ReportsService` (`startAnalysis`, `getExecution`, `listExecutions`, `getTransformerBalance`, `getCircuitBalance`, `getCriticals`) lo usa la COD. Los montos viajan como texto decimal y un valor sin definir es la cadena vacía.
 
 ## 3. Tópicos Kafka y semántica de entrega
 
@@ -49,7 +51,24 @@ Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) bas
 
 Contadores de Ingestion y Processing (en el log) y gauge del COD (`/actuator/metrics`); ver [ADR 0018](../../docs/adr/0018-metricas-distribuido.md).
 
-## 6. Pendiente
+## 6. R7: Master-Worker (ADR 0019)
 
-- **R7 (Analytics, Worker, DataWarehouse y ETL-Ingestor):** en desarrollo; hoy solo existe el esbozo `Analytics.ice`.
+1. **Precarga (una vez):** `EtlIngestor` (perfil `precarga` de `analytics`) carga el año en `analitica.lectura_historica` del
+   **DataWarehouse**, un PostgreSQL propio (puerto 5435, solo el esquema `analitica`). Su tiempo se reporta aparte (ADR 0012).
+2. **Ejecución:** `ReportsService.startAnalysis` crea la fila en `analitica.ejecucion` (`DISTRIBUIDO`) y deja 12 tareas, una por mes.
+   Una segunda ejecución simultánea da `AnalysisInProgressException` (409 en la COD).
+3. **Reparto:** cada `Worker` pide tareas (`nextTask`), lee la partición del mes con un cursor en streaming, acumula la potencia
+   en vatios enteros con `AcumuladorPotencia` de `comun` y devuelve un `PartialResult` tipado. Una tarea sin resultado tras
+   `SMARTGRID_ANALYTICS_TASK_TIMEOUT_MS` (120 s) vuelve a la cola; un resultado repetido se ignora; una tarea que falla 3 veces
+   deja la ejecución `FALLIDA`.
+4. **Cierre:** con los 12 parciales, el coordinador calcula con `AnalisisAnual` de `comun` (la misma lógica del monolito) y
+   guarda `energia_mensual`, balances y críticos en una transacción.
+5. **Hacia la COD (ADR 0014):** `/api/v1/analisis/**` y `/consola/r7` de la COD llaman al `ReportsService` y devuelven el mismo
+   JSON que el monolito; si el nodo no responde, 503.
 
+Prueba de extremo a extremo: `R7DistribuidoTest` (PostgreSQL real, servidor Ice y workers reales) da las 960 filas de la
+referencia y los cinco críticos con 1 worker, con 2 y con un worker que se cuelga a mitad.
+
+## 7. Pendiente
+
+- Mediciones del análisis anual (P7) y el análisis con el archivo completo de 47 GB: ver [docs/plan-experimental.md](../../docs/plan-experimental.md).

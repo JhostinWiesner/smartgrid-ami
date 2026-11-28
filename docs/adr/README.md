@@ -22,3 +22,4 @@
 | 0016 | [Monolito: dependencias y decisiones de implementación](0016-monolito-dependencias-y-decisiones.md) | Aceptado |
 | 0017 | [ZeroC Ice como middleware RPC en la arquitectura distribuida](0017-zeroc-ice-middleware.md) | Aceptado |
 | 0018 | [Métricas de la arquitectura distribuida](0018-metricas-distribuido.md) | Aceptado |
+| 0019 | [R7 en la arquitectura distribuida: Master-Worker](0019-r7-master-worker.md) | Aceptado |
