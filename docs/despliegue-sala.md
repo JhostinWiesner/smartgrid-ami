@@ -176,6 +176,9 @@ La cuenta `usuario` es **compartida con otros equipos**: no deje credenciales pe
    ```
    Si el puerto 22 hacia GitHub está bloqueado: `ssh://git@ssh.github.com:443/JhostinWiesner/smartgrid-ami.git`.
 3. **Chequeo previo** en cada máquina (`scripts/sala/chequeo-previo.sh <puertos del rol>`).
+   El límite de desfase del reloj es de 10 ms solo en 104m12 (simulador), 104m03 y 104m16 (las bases): son los únicos
+   relojes que entran en las latencias (`emitido_en` y `persistido_en`). En las demás es de 25 ms, porque timesyncd las
+   deja a 13-16 ms del NTP y sin sudo no se puede instalar chrony (ver `sala.env.104m`).
 4. **Antes de cada sesión**, confirme que las máquinas siguen libres (carga, contenedores y puertos):
    ```bash
    for ip in 112 116 103 104 105 106 108 109 130 124 126 101; do
