@@ -1,7 +1,9 @@
 # Contrato del datagrama AMI
 
 Contrato lógico entre emisores (simulador, terminales de campo) y backends. **No depende del
-transporte**: HTTP/JSON hoy; el mismo cuerpo puede viajar por Kafka o Ice. Versión: `v1`.
+transporte**. Versión: `v1`. Transportes implementados: ZeroC Ice (`src/arquitectura-distribuida/slice/Telemetry.ice`,
+usado por el distribuido y por el simulador con `--transporte=ice`) y HTTP/JSON (monolito hoy, y pruebas). Dentro del
+distribuido, Ingestion reenvía los datagramas a Kafka. La correspondencia Ice está al final.
 
 ## Convenciones
 - JSON UTF-8, nombres en camelCase.
@@ -143,3 +145,17 @@ como arriba.
 - El estado de un dispositivo es el de su último datagrama (ADR 0008).
 - Los dispositivos se validan contra la topología tal cual (sin normalizar ids); ver
   [calidad-datos.md](calidad-datos.md).
+
+## Correspondencia con ZeroC Ice
+
+`TelemetryIngestor.submitDatagramBatch(DatagramBatchDto)` y `submitFieldReport(FieldReportDto)` llevan los mismos campos
+con nombres en inglés (`meterId`, `transformerId`, `voltageRms`, `activePowerKw`, `accumulatedEnergyKwh`, `eventCode`,
+`emittedAt`; reporte: `crewId`, `fieldEventType`, `occurredAt`, `externalRef`, `originalDate`). Instantes como texto ISO-8601
+UTC. Mismo límite de 1000 datagramas por lote.
+
+| HTTP | Ice | Efecto en el emisor |
+|---|---|---|
+| 200 con resultados `ACEPTADO` / `DUPLICADO` / `RECHAZADO` | `BatchResponse` con `ACCEPTED` / `DUPLICATE` / `REJECTED` | Se resuelve el lote |
+| 4xx (salvo 408 y 429) | `InvalidRequestException` | Rechazo permanente |
+| 5xx, 408, 429 o error de red | `ServiceUnavailableException` o excepción local de Ice (conexión, timeout) | Reintento con backoff |
+

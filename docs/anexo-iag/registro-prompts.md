@@ -594,3 +594,15 @@ compila sin pruebas; 0 fallos.
 extremo a extremo), cargador de cuadrillas que corrige el medidor inconsistente, simulador con `--inicio` en hora real y
 reportes con instante simulado (`fechaOriginal`), y desempate por instante fijado. Pendiente fuera de esta fase: corrida con
 el dataset completo (docs/monolito.md) y la arquitectura distribuida. Sin push.
+
+## 2026-11-27 — Arquitectura distribuida (Alejandro Murillo)
+
+Prompt completo en [prompt-arquitectura-distribuida.md](prompt-arquitectura-distribuida.md) (antes en la raíz del
+repositorio). Resultado: commit `6990f24` (Ingestion, Kafka, TelemetryProcessing, COD y OperativeStorage; transporte Ice en
+el simulador) y `c4ef74a` (workflow con `slice2java`). Pendiente: Analytics y Worker (R7).
+
+## 2026-11-27 — Documentación de la arquitectura distribuida
+
+Se actualizan `docs/arquitectura.md`, `docs/contrato-datagrama.md` (correspondencia Ice), `docs/simulador.md` (transporte
+`ice`), ADR 0011 (aceptado; un broker en el laboratorio) y la tabla de estado de `AGENTS.md`; se retiran los `.DS_Store` y se
+ignoran.

@@ -14,3 +14,6 @@ simulador-salida/
 bin/
 **/bin/
 salidas/
+
+# macOS
+.DS_Store

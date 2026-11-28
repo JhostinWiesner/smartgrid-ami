@@ -4,8 +4,10 @@ Visión general de la solución: qué hace el sistema, qué atributos de calidad
 organiza el código y cómo se despliegan las dos implementaciones. Cada decisión tiene su ADR
 ([índice](adr/README.md)); aquí solo se resume y se enlaza.
 
-> Estado: `comun`, `simulador-ami` y `monolito-base` (ver [monolito.md](monolito.md)) están terminados; la arquitectura
-> distribuida está por implementar. Las secciones marcadas **(pendiente)** dependen de decisiones abiertas (ver al final).
+> Estado: `comun`, `simulador-ami` y `monolito-base` (ver [monolito.md](monolito.md)) están terminados. En la arquitectura
+> distribuida están implementados Ingestion, MessageBroker (Kafka), TelemetryProcessing, OperativeStorage y COD
+> (ver [src/arquitectura-distribuida/ARCHITECTURE.md](../src/arquitectura-distribuida/ARCHITECTURE.md)); Analytics y
+> Worker (R7, Master-Worker) están en desarrollo. Los pendientes están al final.
 
 ## 1. Contexto y alcance
 
@@ -49,8 +51,8 @@ telemetría masiva de la ruta hacia los operadores.
 
 ```mermaid
 flowchart LR
-  sim[simulador-ami] -->|HTTP/JSON<br/>contrato v1| mono[monolito-base]
-  sim -->|HTTP/JSON<br/>contrato v1| dist[arquitectura-distribuida]
+  sim[simulador-ami] -->|ZeroC Ice ⚠<br/>contrato v1| mono[monolito-base]
+  sim -->|ZeroC Ice<br/>contrato v1| dist[arquitectura-distribuida]
   mono --> comun
   dist --> comun
   sim --> comun
@@ -59,14 +61,15 @@ flowchart LR
 | Módulo | Responsabilidad | Tecnología | ADR |
 |---|---|---|---|
 | `comun` | Lógica de dominio pura: modelo, topología, reglas de estado, energía por integral de potencia, balance, clasificación y críticos | Java 17 sin Spring | [0003](adr/0003-modulo-comun.md), [0006](adr/0006-metodo-energia-mensual.md), [0007](adr/0007-umbral-y-criticos.md), [0008](adr/0008-codigos-evento-y-estados.md) |
-| `simulador-ami` | Reemplaza los nodos de borde: medidores, macromedidores con outbox y terminales de campo; escenarios, escala k y registro de emitidos | Java 17, `HttpClient`, Jackson | [0012](adr/0012-dispositivos-sinteticos-y-precarga.md), [simulador.md](simulador.md) |
+| `simulador-ami` | Reemplaza los nodos de borde: medidores, macromedidores con outbox y terminales de campo; escenarios, escala k y registro de emitidos | Java 17, ZeroC Ice, `HttpClient`, Jackson | [0012](adr/0012-dispositivos-sinteticos-y-precarga.md), [simulador.md](simulador.md) |
 | `monolito-base` | Línea base experimental: un proceso, todo síncrono | Spring Boot, JDBC, PostgreSQL | [0002](adr/0002-spring-boot-en-backends.md), [0009](adr/0009-monolito-sincrono-polling.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md) |
-| `arquitectura-distribuida` | Arquitectura refinada con patrones | Spring Boot, broker (pendiente), PostgreSQL | [0002](adr/0002-spring-boot-en-backends.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md), [0011](adr/0011-kafka-arquitectura-distribuida.md), [0013](adr/0013-persistenceapi-limite-conocido.md) |
+| `arquitectura-distribuida` | Arquitectura refinada con patrones | ZeroC Ice 3.7.10, Kafka 3.7.1, Spring Boot, PostgreSQL | [0002](adr/0002-spring-boot-en-backends.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md), [0011](adr/0011-kafka-arquitectura-distribuida.md), [0013](adr/0013-persistenceapi-limite-conocido.md), [0017](adr/0017-zeroc-ice-middleware.md) |
 
 Reglas que mantienen la comparación justa:
 
-- **Los dos backends exponen el mismo contrato** ([contrato-datagrama.md](contrato-datagrama.md)): el
-  simulador apunta a cualquiera cambiando solo la URL.
+- **Los dos backends exponen el mismo contrato y el mismo transporte** ([contrato-datagrama.md](contrato-datagrama.md)):
+  el simulador envía por ZeroC Ice (`slice/Telemetry.ice`) a cualquiera de los dos cambiando solo el proxy. ⚠ El monolito
+  recibe hoy por HTTP/JSON; falta agregarle la recepción por Ice para medir ambos en las mismas condiciones.
 - **La lógica de dominio vive solo en `comun`.** Los backends orquestan E/S, transporte y persistencia;
   así la diferencia medida viene de la arquitectura y no de algoritmos distintos.
 - **El análisis anual usa el mismo algoritmo** (recorrido completo, integral de la potencia) en ambos.
@@ -159,11 +162,16 @@ Despliegue en varias máquinas de las salas. Los nodos siguen el diagrama de des
 | Proxy | IngestionProxy frente a la ingesta; PersistenceAPI frente a las bases | E4, E1 |
 | Master-Worker | ReportsCoordinator reparte particiones del año entre AnalyticsWorkers | E5 |
 
-### Broker (pendiente)
+### Middleware y broker
 
-Propuesta en el ADR 0011: Kafka (KRaft, 3 brokers, factor de replicación 3), clave de partición
-`transformer_id`, tópico `eventos-criticos` separado de `telemetria` para que los Last Gasp no esperen
-detrás de las ráfagas, y `estado-red` compactado para el Observer. Sigue abierta la alternativa ZeroC Ice.
+- **ZeroC Ice** (ADR 0017) para toda llamada remota síncrona y para el Observer: `TelemetryIngestor` (Ingestion, puerto
+  10000), `StatePublisher` (TelemetryProcessing, 10001), `MonitoringObserver` (COD, 10002) y `PersistenceService`
+  (OperativeStorage, 10003). Contratos en `src/arquitectura-distribuida/slice/`.
+- **Kafka** (ADR 0011) entre Ingestion y TelemetryProcessing: tópicos `telemetria` (8 particiones), `eventos-criticos` (4) y
+  `reportes-campo` (4), clave `transformer_id`, productor idempotente con `acks=all`, y confirmación del consumidor solo
+  después de persistir. Las instancias de TelemetryProcessing forman un grupo de consumidores (Competing Consumers).
+- **En el laboratorio** corre un solo broker con factor de replicación 1; los 3 brokers del ADR 0011 son el objetivo y no se
+  despliegan. Los tópicos `estado-red` y `reglas-clasificacion` del ADR no se implementaron: el Observer va por Ice.
 
 ### Trade-offs aceptados
 
@@ -200,6 +208,9 @@ una sola máquina).
 
 | Tema | Qué falta | Bloquea |
 |---|---|---|
-| Broker: Kafka o ZeroC Ice | Cerrar el ADR 0011 | Distribuido |
 | Cambios del diagrama de despliegue (⚠) | Multiplicidad, broker replicado con ack, Observer por tópico con filtro de zona, interfaz de R7 hacia la COD, protocolos reales, FieldTerminal con Outbox | Informe (Fase 3) |
+| Analytics y Worker (R7) | ReportsCoordinator, AnalyticsWorker y ETL-Ingestor; hoy solo existe el esbozo `Analytics.ice` | E5 |
+| Monolito por Ice | Servant `TelemetryIngestor` en `monolito-base` con el mismo Slice | Comparación E1–E3, E6 |
+| Despliegue en varias máquinas | `KAFKA_ADVERTISED_LISTENERS` y los proxies Ice usan `localhost` por defecto; hay que fijar la IP de cada nodo | Distribuido en la sala |
+| COD con varias instancias de TelemetryProcessing | El COD se suscribe a un solo `StatePublisher` (`SMARTGRID_STATE_PUBLISHER_PROXY`); con varias instancias recibiría solo los cambios de las particiones de esa | E3, E6 |
 | Reparto del trabajo | Responsables en la tabla "Estado actual" de [AGENTS.md](../AGENTS.md) | Ambos backends |

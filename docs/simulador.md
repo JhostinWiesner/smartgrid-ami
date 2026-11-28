@@ -29,7 +29,7 @@ Escenario `corte-terminal`: CUAD-03 pierde la red de 60 s a 180 s; a los 90 s em
 (`DERIVACION_CLANDESTINA_BYPASS` en T-102, medidor SM-0010) y T-102 se marca con fraude para que la telemetría muestre la
 pérdida. El reporte se entrega recién al volver la red.
 
-Otros paquetes: `transporte` (interfaz `Transporte`; `TransporteHttp`, `TransporteArchivo`, `TransporteConsola`),
+Otros paquetes: `transporte` (interfaz `Transporte`; `TransporteIce`, `TransporteHttp`, `TransporteArchivo`, `TransporteConsola`),
 `escenario` (eventos programados y cortes), `generacion` (perfil de carga e ids deterministas), `registro`.
 
 ## Coherencia energética (ADR 0006)
@@ -81,10 +81,12 @@ distinguibles, asociados a transformadores existentes y aceptados por la ingesta
   implementación y por repetición (p. ej. `--corrida=mono-k50-r1`, `--corrida=dist-k50-r1`), para que los datos no choquen
   como duplicados en la base de cada una.
 ```
-./gradlew :simulador-ami:run --args="--transporte=http --url=http://localhost:8080 --k=50 --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k50-r1 --salida=salidas/mono-k50-r1"
-./gradlew :simulador-ami:run --args="--transporte=http --url=http://localhost:8081 --k=50 --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=dist-k50-r1 --salida=salidas/dist-k50-r1"
+./gradlew :simulador-ami:run --args="--transporte=ice --ice-proxy='TelemetryIngestor:tcp -h <ip-monolito> -p 10000' --k=50 --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k50-r1 --salida=salidas/mono-k50-r1"
+./gradlew :simulador-ami:run --args="--transporte=ice --ice-proxy='TelemetryIngestor:tcp -h <ip-ingestion> -p 10000' --k=50 --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=dist-k50-r1 --salida=salidas/dist-k50-r1"
 ```
-Cada corrida usa su propia `--salida` (outbox y registro de emitidos separados).
+Cada corrida usa su propia `--salida` (outbox y registro de emitidos separados). Ambas implementaciones se miden por Ice
+(⚠ la recepción Ice del monolito está pendiente). Con varias instancias de Ingestion, el proxy admite varios endpoints
+(`TelemetryIngestor:tcp -h A -p 10000:tcp -h B -p 10000`) y Ice cambia de endpoint si uno falla.
 
 ## Uso
 ```
@@ -100,6 +102,8 @@ Eventos sueltos: `--evento=TIPO@seg[:arg][+dur]` (ver `--help`). Los reportes de
 `REPORTE@30:FUSIBLE_PRIMARIO_FUNDIDO:T-101:SM-0002:CUAD-03` (sin cuadrilla, se elige una con la semilla).
 
 ## Transportes
+- `ice`: `TelemetryIngestor.submitDatagramBatch` y `submitFieldReport` sobre el proxy de `--ice-proxy`. `ServiceUnavailableException`
+  o error de comunicación ⇒ reintento con backoff; `InvalidRequestException` ⇒ rechazo permanente (ver contrato).
 - `http`: `POST /api/v1/datagramas/lote` y `POST /api/v1/reportes-campo`. 200 con respuesta ⇒ se resuelve;
   5xx, 408/429 o error de red ⇒ reintento con backoff; otros 4xx ⇒ rechazo permanente (lotes y reportes por igual).
 - `archivo`: `<salida>/lotes.jsonl` y `reportes.jsonl` (confirma todo; detecta duplicados). Para probar sin backend.
