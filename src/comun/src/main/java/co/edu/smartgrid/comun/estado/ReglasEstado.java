@@ -21,8 +21,9 @@ import java.util.Optional;
  * y severidad de los estados. No hay condicionales por código: un evento nuevo se agrega editando el CSV.
  *
  * <p>Columnas de {@code estados-evento.csv}: {@code codigo_evento, estado} y, opcionales, {@code prioridad},
- * {@code categoria} y {@code retencion} (por defecto, la que corresponde al estado: ADVERTENCIA → TRANSITORIO,
- * CORTE → HASTA_RESTABLECIMIENTO, SOSPECHA_FRAUDE → PERSISTENTE).
+ * {@code categoria}, {@code retencion} (por defecto, la que corresponde al estado: ADVERTENCIA → TRANSITORIO,
+ * CORTE → HASTA_RESTABLECIMIENTO, SOSPECHA_FRAUDE → PERSISTENTE) y {@code ruta_prioritaria} (true o false; por defecto
+ * false: el código viaja por la ruta prioritaria del transporte, ADR 0008).
  */
 public final class ReglasEstado {
 
@@ -32,7 +33,7 @@ public final class ReglasEstado {
     private static final String RECURSO_SEVERIDAD = "/config/severidad-estados.csv";
 
     private record Configuracion(EstadoOperativo estado, Optional<String> prioridad, Optional<String> categoria,
-                                 Optional<Retencion> retencion) { }
+                                 Optional<Retencion> retencion, boolean rutaPrioritaria) { }
 
     private final Map<String, Configuracion> porCodigo;
     private final Map<EstadoOperativo, Integer> severidad;
@@ -59,7 +60,8 @@ public final class ReglasEstado {
             Optional<Retencion> retencion = estado == EstadoOperativo.NORMAL ? Optional.empty()
                     : opcional(r, "retencion").map(Retencion::valueOf).or(() -> Retencion.deEstado(estado));
             porCodigo.put(r.get("codigo_evento"), new Configuracion(estado, opcional(r, "prioridad"),
-                    opcional(r, "categoria"), retencion));
+                    opcional(r, "categoria"), retencion,
+                    opcional(r, "ruta_prioritaria").map(Boolean::parseBoolean).orElse(false)));
         }
         Map<EstadoOperativo, Integer> sev = new EnumMap<>(EstadoOperativo.class);
         for (CSVRecord r : severidades) {
@@ -85,10 +87,10 @@ public final class ReglasEstado {
         Configuracion c = codigo == null ? null : porCodigo.get(codigo);
         if (c == null) {
             return new InterpretacionEvento(CodigoEvento.DESCONOCIDO, Optional.empty(), true,
-                    Optional.of(PRIORIDAD_CODIGO_DESCONOCIDO), Optional.empty(), Optional.empty());
+                    Optional.of(PRIORIDAD_CODIGO_DESCONOCIDO), Optional.empty(), Optional.empty(), false);
         }
         return new InterpretacionEvento(codigo, Optional.of(c.estado()), false, c.prioridad(), c.categoria(),
-                c.retencion());
+                c.retencion(), c.rutaPrioritaria());
     }
 
     public int severidad(EstadoOperativo estado) {

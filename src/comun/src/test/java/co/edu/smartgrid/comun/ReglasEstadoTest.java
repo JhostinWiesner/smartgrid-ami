@@ -93,6 +93,50 @@ class ReglasEstadoTest {
         assertThat(reglas.interpretar("EVENTO_NUEVO").desconocido()).isTrue();
     }
 
+    @Test
+    void rutaPrioritariaSaleDeLaConfiguracion() {
+        assertThat(reglas.interpretar("LAST_GASP").rutaPrioritaria()).isTrue();
+        assertThat(reglas.interpretar("TAMPER_ALARM").rutaPrioritaria()).isTrue();
+        assertThat(reglas.interpretar("NORMAL").rutaPrioritaria()).isFalse();
+        assertThat(reglas.interpretar("VOLTAGE_SAG").rutaPrioritaria()).isFalse();
+        assertThat(reglas.interpretar("OVERLOAD").rutaPrioritaria()).isFalse();
+        assertThat(reglas.interpretar("EVENTO_NUEVO").rutaPrioritaria()).isFalse();
+    }
+
+    @Test
+    void sinLaColumnaRutaPrioritariaNingunCodigoLaTiene(@TempDir Path dir) throws IOException {
+        ReglasEstado r = reglasDesde(dir, """
+                codigo_evento,estado,prioridad,categoria,retencion
+                LAST_GASP,CORTE,Crítica,TECNICO,HASTA_RESTABLECIMIENTO
+                """);
+        assertThat(r.interpretar("LAST_GASP").rutaPrioritaria()).isFalse();
+    }
+
+    @Test
+    void unCodigoNuevoEntraALaRutaPrioritariaSoloPorConfiguracion(@TempDir Path dir) throws IOException {
+        ReglasEstado r = reglasDesde(dir, """
+                codigo_evento,estado,prioridad,categoria,retencion,ruta_prioritaria
+                SOBRETENSION,ADVERTENCIA,Media,TECNICO,TRANSITORIO,true
+                OVERLOAD,ADVERTENCIA,Media,TECNICO,TRANSITORIO,false
+                """);
+        assertThat(r.interpretar("SOBRETENSION").rutaPrioritaria()).isTrue();
+        assertThat(r.interpretar("OVERLOAD").rutaPrioritaria()).isFalse();
+    }
+
+    private static ReglasEstado reglasDesde(Path dir, String estadosCsv) throws IOException {
+        Path estados = dir.resolve("estados.csv");
+        Files.writeString(estados, estadosCsv);
+        Path severidad = dir.resolve("severidad.csv");
+        Files.writeString(severidad, """
+                estado,severidad
+                NORMAL,0
+                ADVERTENCIA,1
+                SOSPECHA_FRAUDE,2
+                CORTE,3
+                """);
+        return ReglasEstado.cargar(estados, severidad);
+    }
+
     private static Datagrama dg(String ts, String codigo) {
         return new Datagrama(UUID.randomUUID(), "SM-0001", "T-101", Instant.parse(ts), new BigDecimal("120"),
                 new BigDecimal("0.5"), new BigDecimal("100"), codigo, Instant.parse(ts));
