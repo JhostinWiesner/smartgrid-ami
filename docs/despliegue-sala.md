@@ -9,6 +9,9 @@ mediciones de [arquitectura.md](arquitectura.md) §2 y §7. El repositorio se cl
 - **`slice2java` 3.7.10** (compilador de Slice de ZeroC): el build de `:contratos-ice` lo llama. En Ubuntu 24.04:
   `wget https://download.zeroc.com/ice/3.7/ubuntu24.04/ice-repo-3.7_1.0.0_all.deb && sudo dpkg -i ice-repo-3.7_1.0.0_all.deb &&
   sudo apt update && sudo apt install zeroc-ice-compilers`. Si queda en otra ruta: `export SLICE2JAVA=/ruta/slice2java`.
+  **Sin sudo** (sala 104M): no hace falta instalarlo. Si `slice2java` no está en el PATH, los scripts de `scripts/sala/` usan
+  `scripts/sala/slice2java-docker.sh`, que corre el compilador en un contenedor (imagen `docker/slice2java`, se construye la
+  primera vez y necesita internet). Para compilar a mano: `SLICE2JAVA=$PWD/scripts/sala/slice2java-docker.sh ./gradlew build`.
 - Docker (broker/base y monolito) y `chrony` (reloj; ver más abajo). Si la sala no tiene internet, descargue antes las
   dependencias de Gradle y las imágenes (`apache/kafka:3.7.1`, `postgres:16.6`, `eclipse-temurin:17.0.13_11-jre`) y use
   `GRADLE_ARGS="--offline"` en `sala.env`.
@@ -35,7 +38,8 @@ simulador y la misma semilla. Cada instancia de Ingestion y de Processing tiene 
 `sala.env`); si dos comparten máquina, se les da puertos distintos y se arrancan con `--instancia N`.
 
 ## `sala.env`
-Copie `scripts/sala/sala.env.ejemplo` a `scripts/sala/sala.env` (no se versiona) y complete las IP de cada máquina, las
+En la sala 104M copie `scripts/sala/sala.env.104m` (ver "Equipos de la sala 104M"). En otra sala, copie
+`scripts/sala/sala.env.ejemplo` a `scripts/sala/sala.env` (no se versiona) y complete las IP de cada máquina, las
 listas `INGESTION` y `PROCESSING` y la configuración que se anota con cada corrida: `ICE_POOL_SIZE` / `ICE_POOL_SIZE_MAX`
 (`Ice.ThreadPool.Server.Size/SizeMax` de Ingestion y del monolito), `PROCESSING_CONCURRENCY`, `PROCESSING_PERSISTENCE_MODE`
 y `DB_POOL`. Todo endpoint y proxy llega a las aplicaciones por variable de entorno, que los scripts arman desde este
@@ -117,6 +121,71 @@ estado completo cada vez, así que una instancia que se cae y vuelve se registra
 `scripts/sala/detener.sh ROL [--instancia N] [--kill]` (SIGTERM, o SIGKILL con `--kill`). Cada rol guarda su pid en
 `DIR_LOGS/<rol>.pid` y su log en `DIR_LOGS/<rol>-<fecha>.log` (con un enlace `<rol>.log`). La caída forzada de un nodo
 durante una prueba se hace con `scripts/pruebas/matar.sh` (ver [pruebas-sala.md](pruebas-sala.md)).
+
+## Equipos de la sala 104M
+
+Asignación del 2026-11-28 (configuración en [`scripts/sala/sala.env.104m`](../scripts/sala/sala.env.104m)). Las dos
+implementaciones corren en la **104M** (IAsLab 3): todas sus máquinas son iguales (Intel Core i9-14900K, 24 núcleos y 32
+hilos, 31 GiB, NVMe de 1,9 TB, Ubuntu 24.04) y es la sala a la que tiene acceso todo el equipo. Se eligieron máquinas sin
+contenedores de otros equipos: la mayoría de las demás tiene un `ray-worker` (nodo de un clúster Ray ajeno) que puede
+ocupar la CPU en cualquier momento.
+
+| Máquina | IP interna | Rol | Puertos |
+|---|---|---|---|
+| 104m12 | 10.0.0.112 | Simulador y control (de aquí salen los ssh de `scripts/pruebas/`) | — |
+| 104m16 | 10.0.0.116 | Monolito y su PostgreSQL | 10000, 8080, 5433 |
+| 104m03 | 10.0.0.103 | Broker Kafka y PostgreSQL del distribuido | 9092, 5434 |
+| 104m04 | 10.0.0.104 | Ingestion | 10000 |
+| 104m05 | 10.0.0.105 | TelemetryProcessing 1 y Worker 1 | 10001 |
+| 104m06 | 10.0.0.106 | TelemetryProcessing 2 y Worker 2 | 10001 |
+| 104m08 | 10.0.0.108 | OperativeStorage (`PROCESSING_PERSISTENCE_MODE=ice`, como en el diagrama) | 10003 |
+| 104m09 | 10.0.0.109 | COD | 8081, 10002 |
+| 104m30 | 10.0.0.130 | Analytics y DataWarehouse | 10004, 5435 |
+| 104m24 | 10.0.0.124 | Worker 3 | — |
+| 104m26 | 10.0.0.126 | Worker 4 | — |
+| 104m01 | 10.0.0.101 | Reserva: segunda Ingestion (solo si se satura en P2) | 10000 |
+
+- **Un solo simulador** para las dos implementaciones (las corridas son sucesivas, nunca a la vez).
+- **Workers 1 y 2** en las máquinas de Processing: el análisis anual (E5/P7) no corre junto con las pruebas de carga.
+- **Red interna, no ZeroTier.** Cada máquina tiene `10.0.0.(100 + n)` en la red interna y `10.0.1.(100 + n)` en
+  ZeroTier. ZeroTier se usa solo para entrar desde fuera; las mediciones van por la red interna (ZeroTier cifra y suma
+  latencia y CPU). La 205M comparte la misma red interna (`10.0.0.61`–`.82`).
+- En 104m03–m08 escucha un servicio del sistema en el 8080 (de otro usuario, sin carga); no estorba porque esos roles no
+  usan el 8080. El monolito va en 104m16, que lo tiene libre.
+- `slice2java` está instalado solo en algunas máquinas (104m01, m26 y otras); donde falta, los scripts lo corren en Docker
+  (`scripts/sala/slice2java-docker.sh`).
+
+### Preparación (una vez)
+La cuenta `usuario` es **compartida con otros equipos**: no deje credenciales personales y use carpetas propias.
+
+1. **Llave entre máquinas**, en 104m12: `ssh-keygen -t ed25519 -f ~/.ssh/id_smartgrid -N "" -C smartgrid-ami` y
+   `ssh-copy-id -i ~/.ssh/id_smartgrid.pub usuario@<ip>` para cada IP de la tabla. Compruebe con
+   `ssh -i ~/.ssh/id_smartgrid -o BatchMode=yes usuario@<ip> hostname`. Si responde `Permission denied (publickey,...)` aunque
+   la llave esté en `~/.ssh/authorized_keys`, la carpeta personal tiene permiso de escritura para el grupo u otros
+   (`drwxrw-rw-`, pasó en 104m03–m08) y ssh ignora la llave: `chmod go-w ~` en esa máquina.
+2. **Repositorio privado sin poder subir cambios.** Deploy key de solo lectura creada en 104m12
+   (`~/.ssh/id_github_smartgrid`, agregada en GitHub → Settings → Deploy keys **sin** "Allow write access") y copiada con `scp`
+   a cada máquina. En cada una:
+   ```bash
+   git -c core.sshCommand="ssh -i ~/.ssh/id_github_smartgrid -o StrictHostKeyChecking=accept-new" \
+     clone git@github.com:JhostinWiesner/smartgrid-ami.git ~/smartgrid-ami-equipo
+   cd ~/smartgrid-ami-equipo
+   git config core.sshCommand "ssh -i ~/.ssh/id_github_smartgrid"
+   git remote set-url --push origin NO_PUSH
+   cp scripts/sala/sala.env.104m scripts/sala/sala.env
+   ```
+   Si el puerto 22 hacia GitHub está bloqueado: `ssh://git@ssh.github.com:443/JhostinWiesner/smartgrid-ami.git`.
+3. **Chequeo previo** en cada máquina (`scripts/sala/chequeo-previo.sh <puertos del rol>`).
+4. **Antes de cada sesión**, confirme que las máquinas siguen libres (carga, contenedores y puertos):
+   ```bash
+   for ip in 112 116 103 104 105 106 108 109 130 124 126 101; do
+     ssh -i ~/.ssh/id_smartgrid -o BatchMode=yes usuario@10.0.0.$ip \
+       'printf "%-7s carga %s | contenedores %s\n" "$(hostname)" "$(cut -d" " -f1 /proc/loadavg)" "$(docker ps -q | wc -l)"'
+   done
+   ```
+
+**Al terminar el proyecto:** borre la deploy key en GitHub, `rm ~/.ssh/id_github_smartgrid*` en cada máquina y la línea
+`smartgrid-ami` de `~/.ssh/authorized_keys` (`sed -i '/ smartgrid-ami$/d' ~/.ssh/authorized_keys`).
 
 ## Cosas que conviene saber
 - **Una sola base para el distribuido:** Processing, OperativeStorage y COD comparten PostgreSQL y aplican el mismo conjunto
