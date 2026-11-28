@@ -658,3 +658,15 @@ con PostgreSQL 16.6 real y casos conocidos) y la corrida k=2 contra ambos backen
 Probado en una sola máquina con k pequeño: P1 contra el monolito (0 pérdidas) y P4 contra el distribuido con SIGKILL a una
 instancia de Processing (0 pérdidas, 38/38 críticos registrados una vez; el primer intento mostró que el drenado debía esperar
 el rebalanceo de Kafka). P2, P3, P5 y P6, el monolito en P4 y la ejecución con varias máquinas (ssh) no se probaron.
+
+## 2026-11-28 — Revisión de la documentación y plan de ejecución (Fase A)
+
+Revisión completa de los `.md` contra el código; el plan está en `.claude/plan-ejecucion.md`. **Fase A (rama
+`docs/correcciones-revision`):** contrato (retención del estado y desempate en lugar de «último datagrama»), corridas del monolito
+por Ice, 16 particiones (no 24), módulos del ADR 0001, actualizaciones de los ADR 0002 y 0015, V4 a V7 en el ADR 0016, README con
+`slice2java` y Docker, enlaces en README y AGENTS, `ARCHITECTURE.md` con varias instancias, y el plan inicial del distribuido
+movido a `plan-implementacion-distribuida.md` (histórico). Conteo de pruebas medido con JDK 17: comun 68, simulador-ami 61,
+cliente-medicion 8; el monolito (127) no se re-verificó por no tener Docker activo. Pendientes de respuesta del usuario: clasificación
+Flynn del Worker (SIMD/MIMD) y origen de la exigencia de Ice en el ADR 0017. La corrección del enrutamiento de TAMPER_ALARM (A5) se
+documenta junto con su código en la Fase B.
+
