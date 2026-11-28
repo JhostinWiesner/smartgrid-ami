@@ -56,7 +56,7 @@ construir_todo() {   # impl
   fi
   for ip in $(nodos_unicos "$1"); do
     info "Construyendo en $ip"
-    SALTAR_BUILD="" en_nodo "$ip" "./gradlew ${GRADLE_ARGS:-} $tareas -q" || fallar "Falló la construcción en $ip"
+    SALTAR_BUILD="" en_nodo "$ip" "scripts/sala/gradle.sh ${GRADLE_ARGS:-} $tareas -q" || fallar "Falló la construcción en $ip"
   done
   CONSTRUIDO=1
   export SALTAR_BUILD=1

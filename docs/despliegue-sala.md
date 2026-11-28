@@ -150,9 +150,13 @@ ocupar la CPU en cualquier momento.
 - **Red interna, no ZeroTier.** Cada máquina tiene `10.0.0.(100 + n)` en la red interna y `10.0.1.(100 + n)` en
   ZeroTier. ZeroTier se usa solo para entrar desde fuera; las mediciones van por la red interna (ZeroTier cifra y suma
   latencia y CPU). La 205M comparte la misma red interna (`10.0.0.61`–`.82`).
+- **Se descartó la red `192.168.7.x` (10 Gb/s).** Varias máquinas tienen una segunda tarjeta en esa red, pero no todas
+  (falta en 104m05, m24 y m30) y no es más rápida para nuestro tráfico: ping medio desde 104m12 de 1,2–1,4 ms contra
+  0,8–1,1 ms en la `10.0.0.x` (2026-11-28). La carga máxima (k = 100) es menos de 1 MB/s, así que 1 Gb/s sobra.
 - En 104m03–m08 escucha un servicio del sistema en el 8080 (de otro usuario, sin carga); no estorba porque esos roles no
   usan el 8080. El monolito va en 104m16, que lo tiene libre.
-- `slice2java` está instalado solo en algunas máquinas (104m01, m26 y otras); donde falta, los scripts lo corren en Docker
+- `slice2java` está instalado solo en algunas máquinas (104m01, m26 y otras); donde falta, todo build de los scripts
+  (`scripts/sala/gradle.sh`) lo corre en Docker
   (`scripts/sala/slice2java-docker.sh`).
 
 ### Preparación (una vez)
@@ -187,9 +191,14 @@ la máquina (`--lista` muestra la asignación).
 
 1. **Turnos.** El simulador (104m12) es compartido: nunca corran dos pruebas a la vez. Avisen al equipo al empezar y al
    terminar.
-2. **Sesión de `tmux`**, para que una prueba larga no se corte si se cae la conexión ssh:
-   `tmux new -s smartgrid` (o `tmux attach -t smartgrid` si ya existe). Salir sin detener la prueba: `Ctrl+B` y luego `D`.
-   `screen` también está instalado.
+2. **Que una prueba larga no se corte si se cae la conexión ssh.** La 104m12 no tiene `tmux` y sin sudo no se puede
+   instalar. Si `command -v screen` responde, use `screen -S smartgrid` (salir sin detener: `Ctrl+A` y luego `D`; volver:
+   `screen -r smartgrid`). Si no, lance la prueba con `nohup` y siga su log:
+   ```bash
+   log=/var/tmp/smartgrid-murillos-logs/p1-$(date +%Y%m%dT%H%M).log
+   nohup scripts/pruebas/p1-escalones.sh --impl=mono > "$log" 2>&1 &
+   tail -f "$log"        # Ctrl+C deja de mirar el log; la prueba sigue
+   ```
 3. **Actualizar** el repositorio y `sala.env` en todas: `scripts/sala/en-todas.sh --actualizar` (`git pull` y copia de
    `sala.env.104m`; todas deben quedar en el mismo commit).
 4. **Máquinas libres**: `scripts/sala/en-todas.sh --libres` (carga, memoria usada y contenedores). Si aparece carga o

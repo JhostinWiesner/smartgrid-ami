@@ -241,18 +241,13 @@ chequeo_previo() {
 }
 
 # ------------------------------------------------------------------------------------------------ construcción y arranque
-gradle() {
-  (cd "$REPO_DIR" && ./gradlew ${GRADLE_ARGS:-} "$@")
+gradle() {   # siempre por scripts/sala/gradle.sh, que resuelve slice2java (instalado o en Docker)
+  "$SALA_DIR/gradle.sh" ${GRADLE_ARGS:-} "$@"
 }
 
 construir() {   # tareas de gradle
   if [ "${SALTAR_BUILD:-0}" = "1" ]; then info "build omitido (SALTAR_BUILD=1)"; return; fi
   info "Construyendo: $*"
-  # Sin slice2java instalado (p. ej. sala 104M, sin sudo), el compilador corre en Docker (docker/slice2java)
-  if [ -z "${SLICE2JAVA:-}" ] && ! command -v slice2java >/dev/null 2>&1; then
-    export SLICE2JAVA="$SALA_DIR/slice2java-docker.sh"
-    info "slice2java no está instalado: se usa $SLICE2JAVA"
-  fi
   gradle "$@" -q || fallar "Falló la construcción ($*). Revise slice2java (ver docs/despliegue-sala.md)"
 }
 
