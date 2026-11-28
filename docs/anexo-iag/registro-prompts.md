@@ -598,7 +598,8 @@ el dataset completo (docs/monolito.md) y la arquitectura distribuida. Sin push.
 ## 2026-11-27 — Arquitectura distribuida (Alejandro Murillo)
 
 Prompt completo en [prompt-arquitectura-distribuida.md](prompt-arquitectura-distribuida.md) (antes en la raíz del
-repositorio). Resultado: commit `6990f24` (Ingestion, Kafka, TelemetryProcessing, COD y OperativeStorage; transporte Ice en
+repositorio) y plan resultante en [plan-implementacion-distribuida.md](plan-implementacion-distribuida.md) (histórico, antes
+`src/arquitectura-distribuida/IMPLEMENTATION_PLAN.md`). Resultado: commit `6990f24` (Ingestion, Kafka, TelemetryProcessing, COD y OperativeStorage; transporte Ice en
 el simulador) y `c4ef74a` (workflow con `slice2java`). Pendiente: Analytics y Worker (R7).
 
 ## 2026-11-27 — Documentación de la arquitectura distribuida
