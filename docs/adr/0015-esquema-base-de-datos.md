@@ -60,3 +60,8 @@ con deduplicación) y el año histórico (756.864.000 filas, una sola carga y re
 - El monolito aplica las cuatro carpetas. En el distribuido: OperativeStorage aplica `catalogo` y `operacion`;
   DataWarehouse, `analitica`; el nodo COD, `organizacion` (y la parte de `catalogo` que necesite).
 
+## Actualización (2026-11-28, despliegue en las salas)
+- En el distribuido, Processing, OperativeStorage y COD **comparten una sola base** y aplican el mismo conjunto de migraciones
+  (`catalogo`, `operacion` y `organizacion`): Flyway rechazaba conjuntos distintos sobre la misma base. Ver
+  [despliegue-sala.md](../despliegue-sala.md) y el registro de prompts (2026-11-27, Tarea 3).
+- DataWarehouse (R7 distribuido) aplica solo `analitica`, en su propia base.

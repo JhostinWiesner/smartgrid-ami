@@ -13,7 +13,7 @@ organiza el código y cómo se despliegan las dos implementaciones. Cada decisi�
 
 El Centro de Operación y Distribución (COD) recibe telemetría AMI de medidores inteligentes y de los
 macromedidores de los transformadores. El proyecto piloto cubre un sector con **4 circuitos,
-80 transformadores (uno con su macromedidor) y 640 medidores**: 720 dispositivos que transmiten cada
+80 transformadores (cada uno con su macromedidor) y 640 medidores**: 720 dispositivos que transmiten cada
 30 s, unos 24 datagramas/s y 756.864.000 lecturas en el año 2025.
 
 **Alcance (indicación del profesor): solo R4 y R7.**
@@ -137,8 +137,8 @@ corre secuencial en un solo disco.
 
 ## 6. Implementación 2 — Arquitectura distribuida
 
-Despliegue en varias máquinas de las salas. Los nodos siguen el diagrama de despliegue refinado
-(`docs/diagramas/`); los cambios marcados con ⚠ están acordados pero falta reflejarlos en el diagrama.
+Despliegue en varias máquinas de las salas. Los nodos siguen el diagrama de despliegue refinado (que vive en el informe; todavía
+no está en `docs/diagramas/`); los cambios marcados con ⚠ están acordados pero falta reflejarlos en el diagrama.
 
 | Nodo | Componentes | Patrón | Flynn |
 |---|---|---|---|
@@ -223,5 +223,5 @@ una sola máquina).
 |---|---|---|
 | Cambios del diagrama de despliegue (⚠) | Multiplicidad, broker replicado con ack, Observer por tópico con filtro de zona, interfaz de R7 hacia la COD, protocolos reales, FieldTerminal con Outbox | Informe (Fase 3) |
 | Analytics y Worker (R7) | ReportsCoordinator, AnalyticsWorker y ETL-Ingestor; hoy solo existe el esbozo `Analytics.ice` | E5 |
-| Despliegue en varias máquinas | `KAFKA_ADVERTISED_LISTENERS` y los proxies Ice usan `localhost` por defecto; hay que fijar la IP de cada nodo | Distribuido en la sala |
+| Despliegue en varias máquinas | Endpoints y proxies ya se configuran por variable de entorno (`scripts/sala/`, [despliegue-sala.md](despliegue-sala.md)); falta probar la ejecución con varias máquinas y ssh | Mediciones en la sala |
 | Reparto del trabajo | Responsables en la tabla "Estado actual" de [AGENTS.md](../AGENTS.md) | Ambos backends |

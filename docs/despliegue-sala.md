@@ -87,7 +87,7 @@ estado completo cada vez, así que una instancia que se cae y vuelve se registra
 | Broker | `docker compose -f docker/distribuido/docker-compose.yml exec kafka sh -c "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"` muestra `telemetria`, `eventos-criticos` y `reportes-campo`; `nc -vz IP_BROKER 9092` desde otra máquina |
 | PostgreSQL | `docker compose ... exec db pg_isready -U smartgrid`; desde otra máquina `nc -vz IP_BD 5434` |
 | Ingestion | `nc -vz IP 10000`; el log (`DIR_LOGS/ingestion-<puerto>.log`) dice «Nodo Ingestion iniciado … (thread pool 8..32)» |
-| Processing | `nc -vz IP 10001`; el log muestra las particiones asignadas (`partitions assigned`); con dos instancias se reparten las 24 |
+| Processing | `nc -vz IP 10001`; el log muestra las particiones asignadas (`partitions assigned`); con dos instancias se reparten las 16 (8 de `telemetria`, 4 de `eventos-criticos` y 4 de `reportes-campo`) |
 | OperativeStorage | `nc -vz IP 10003` |
 | COD | `curl -s -o /dev/null -w '%{http_code}' http://IP_COD:8081/login` da 200; el log dice «COD [cod-1] suscrito a StatePublisher [...]» una vez por instancia de Processing |
 | Monolito | `curl -s http://IP_MONOLITO:8080/actuator/health` y `nc -vz IP_MONOLITO 10000` |
