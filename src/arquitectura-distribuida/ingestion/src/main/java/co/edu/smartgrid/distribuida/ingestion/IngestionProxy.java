@@ -153,8 +153,7 @@ public class IngestionProxy {
     }
 
     private boolean isCriticalEvent(String codigoEvento) {
-        var interp = reglas.interpretar(codigoEvento);
-        return !interp.desconocido() && "Crítica".equalsIgnoreCase(interp.prioridad().orElse(""));
+        return reglas.interpretar(codigoEvento).rutaPrioritaria();
     }
 
     private static Datagrama toDomain(DatagramDto dto) {

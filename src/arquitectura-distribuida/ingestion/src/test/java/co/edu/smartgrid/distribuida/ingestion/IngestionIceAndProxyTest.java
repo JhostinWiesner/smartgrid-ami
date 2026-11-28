@@ -108,6 +108,40 @@ class IngestionIceAndProxyTest {
     }
 
     @Test
+    void laRutaPrioritariaLaDefineLaConfiguracionYNoLaPrioridadDelTexto() throws Exception {
+        List<PublishedBatch> published = new ArrayList<>();
+        EventProducer stub = new EventProducer() {
+            @Override
+            public void publishBatches(List<BatchPublishItem> items) {
+                for (BatchPublishItem item : items) {
+                    published.add(new PublishedBatch(item.loteId(), item.transformadorId(), item.datagramas(), item.critical()));
+                }
+            }
+
+            @Override
+            public void publishFieldReport(Instant recibidoEn, ReporteCampo reporte) { }
+        };
+        IngestionProxy proxy = new IngestionProxy(validator, new IdempotentReceiver(), stub, ReglasEstado.porDefecto());
+
+        DatagramBatchDto batch = new DatagramBatchDto(UUID.randomUUID().toString(), T0.toString(), new DatagramDto[] {
+            dto(UUID.randomUUID().toString(), "SM-0001", "T-101", "NORMAL"),
+            dto(UUID.randomUUID().toString(), "SM-0002", "T-101", "LAST_GASP"),
+            dto(UUID.randomUUID().toString(), "SM-0003", "T-101", "TAMPER_ALARM"),
+            dto(UUID.randomUUID().toString(), "SM-0004", "T-101", "VOLTAGE_SAG"),
+            dto(UUID.randomUUID().toString(), "SM-0005", "T-101", "OVERLOAD"),
+            dto(UUID.randomUUID().toString(), "SM-0006", "T-101", "CODIGO_NUEVO")
+        });
+        proxy.ingestBatch(batch, T0);
+
+        PublishedBatch criticos = published.stream().filter(PublishedBatch::critical).findFirst().orElseThrow();
+        PublishedBatch normales = published.stream().filter(p -> !p.critical()).findFirst().orElseThrow();
+        assertThat(criticos.datagramas()).extracting(Datagrama::codigoEvento)
+                .containsExactlyInAnyOrder("LAST_GASP", "TAMPER_ALARM");
+        assertThat(normales.datagramas()).extracting(Datagrama::codigoEvento)
+                .containsExactlyInAnyOrder("NORMAL", "VOLTAGE_SAG", "OVERLOAD", "CODIGO_NUEVO");
+    }
+
+    @Test
     void rechazaLoteMayorDe1000YPropagaFalloDeKafka() {
         EventProducer failingProducer = new EventProducer() {
             @Override
