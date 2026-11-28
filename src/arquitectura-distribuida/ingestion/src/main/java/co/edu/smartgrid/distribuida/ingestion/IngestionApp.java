@@ -44,6 +44,10 @@ public class IngestionApp {
              ))) {
             IceHelper.registerShutdownHook(communicator);
             IngestionProxy proxy = new IngestionProxy(validator, idempotent, producer, reglas);
+            ContadoresIngestion contadores = proxy.contadores();
+            contadores.iniciarLog(Long.parseLong(
+                    envOrProp("SMARTGRID_METRICAS_LOG_SEG", "smartgrid.metricas.log-seg", "30")));
+            Runtime.getRuntime().addShutdownHook(new Thread(contadores::close, "metricas-ingestion-final"));
             ObjectAdapter adapter = communicator.createObjectAdapter("IngestionAdapter");
             adapter.add(new TelemetryIngestorI(proxy), Util.stringToIdentity("TelemetryIngestor"));
             adapter.activate();

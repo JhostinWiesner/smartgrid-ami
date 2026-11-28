@@ -33,6 +33,7 @@ public class IngestionProxy {
     private final IdempotentReceiver idempotentReceiver;
     private final EventProducer producer;
     private final ReglasEstado reglas;
+    private final ContadoresIngestion contadores = new ContadoresIngestion();
 
     public IngestionProxy(DatagramBatchValidator validator, IdempotentReceiver idempotentReceiver,
                           EventProducer producer, ReglasEstado reglas) {
@@ -40,6 +41,10 @@ public class IngestionProxy {
         this.idempotentReceiver = idempotentReceiver;
         this.producer = producer;
         this.reglas = reglas;
+    }
+
+    public ContadoresIngestion contadores() {
+        return contadores;
     }
 
     public BatchResponse ingestBatch(DatagramBatchDto batch, Instant receivedAt)
@@ -63,6 +68,7 @@ public class IngestionProxy {
         for (DatagramDto dto : batch.datagrams) {
             if (dto == null) {
                 results.add(new DatagramResult("", "REJECTED", "datagrama vacío"));
+                contadores.rechazado();
                 continue;
             }
             Datagrama dg;
@@ -71,17 +77,20 @@ public class IngestionProxy {
             } catch (IllegalArgumentException | DateTimeParseException e) {
                 String safeId = parseUuid(dto.id).map(UUID::toString).orElse("");
                 results.add(new DatagramResult(safeId, "REJECTED", "datagrama mal formado: " + e.getMessage()));
+                contadores.rechazado();
                 continue;
             }
 
             Optional<String> reason = validator.validateDatagram(dg);
             if (reason.isPresent()) {
                 results.add(new DatagramResult(dg.id().toString(), "REJECTED", reason.get()));
+                contadores.rechazado();
                 continue;
             }
 
             if (!idempotentReceiver.markIfNew(dg.id())) {
                 results.add(new DatagramResult(dg.id().toString(), "DUPLICATE", ""));
+                contadores.duplicado();
                 continue;
             }
 
@@ -90,7 +99,19 @@ public class IngestionProxy {
         }
 
         if (!toPublish.isEmpty()) {
-            publishGrouped(batchId, receivedAt, toPublish);
+            try {
+                publishGrouped(batchId, receivedAt, toPublish);
+            } catch (ServiceUnavailableException e) {
+                // Sin publicar no quedan registrados: el reintento del emisor no debe verse como duplicado
+                toPublish.forEach(d -> idempotentReceiver.forget(d.id()));
+                throw e;
+            }
+            for (Datagrama d : toPublish) {
+                contadores.aceptado();
+                if (reglas.interpretar(d.codigoEvento()).desconocido()) {
+                    contadores.eventoDesconocido();
+                }
+            }
         }
 
         return new BatchResponse(batchId.toString(), results.toArray(new DatagramResult[0]));
@@ -121,6 +142,8 @@ public class IngestionProxy {
         try {
             producer.publishFieldReport(receivedAt, report);
         } catch (KafkaEventProducer.BrokerUnavailableException e) {
+            idempotentReceiver.forget(report.id());
+            contadores.errorBroker();
             throw new ServiceUnavailableException(e.getMessage());
         }
         return new FieldReportResponse(report.id().toString(), "ACCEPTED", "");
@@ -148,6 +171,7 @@ public class IngestionProxy {
         try {
             producer.publishBatches(items);
         } catch (KafkaEventProducer.BrokerUnavailableException e) {
+            contadores.errorBroker();
             throw new ServiceUnavailableException(e.getMessage());
         }
     }

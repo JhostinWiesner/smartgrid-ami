@@ -57,6 +57,17 @@ public class IdempotentReceiver {
         }
     }
 
+    /** Olvida un id que se registró pero no llegó a publicarse, para que el reintento del emisor se procese. */
+    public void forget(UUID id) {
+        if (id == null) {
+            return;
+        }
+        int idx = shardIndex(id);
+        synchronized (locks[idx]) {
+            shards[idx].remove(id);
+        }
+    }
+
     public int size() {
         int total = 0;
         for (int i = 0; i < SHARDS; i++) {

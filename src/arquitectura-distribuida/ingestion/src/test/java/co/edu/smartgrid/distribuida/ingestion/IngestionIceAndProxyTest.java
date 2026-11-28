@@ -142,6 +142,91 @@ class IngestionIceAndProxyTest {
     }
 
     @Test
+    void cuentaAceptadosDuplicadosRechazadosDesconocidosYErroresDelBroker() throws Exception {
+        boolean[] caido = {false};
+        EventProducer producer = new EventProducer() {
+            @Override
+            public void publishBatches(List<BatchPublishItem> items) {
+                if (caido[0]) {
+                    throw new KafkaEventProducer.BrokerUnavailableException("down", new RuntimeException());
+                }
+            }
+
+            @Override
+            public void publishFieldReport(Instant recibidoEn, ReporteCampo reporte) { }
+        };
+        IngestionProxy proxy = new IngestionProxy(validator, new IdempotentReceiver(), producer,
+                ReglasEstado.porDefecto());
+        String repetido = UUID.randomUUID().toString();
+
+        proxy.ingestBatch(new DatagramBatchDto(UUID.randomUUID().toString(), T0.toString(), new DatagramDto[] {
+            dto(repetido, "SM-0001", "T-101", "NORMAL"),
+            dto(repetido, "SM-0001", "T-101", "NORMAL"),
+            dto(UUID.randomUUID().toString(), "SM-0002", "T-101", "CODIGO_NUEVO"),
+            dto(UUID.randomUUID().toString(), "SM-9999", "T-101", "NORMAL")
+        }), T0);
+
+        ContadoresIngestion c = proxy.contadores();
+        assertThat(c.aceptados()).isEqualTo(2);
+        assertThat(c.duplicados()).isEqualTo(1);
+        assertThat(c.rechazados()).isEqualTo(1);
+        assertThat(c.desconocidos()).isEqualTo(1);
+        assertThat(c.erroresBroker()).isZero();
+
+        caido[0] = true;
+        assertThatThrownBy(() -> proxy.ingestBatch(new DatagramBatchDto(UUID.randomUUID().toString(), T0.toString(),
+                new DatagramDto[] {dto(UUID.randomUUID().toString(), "SM-0003", "T-101", "NORMAL")}), T0))
+                .isInstanceOf(ServiceUnavailableException.class);
+        assertThat(c.erroresBroker()).isEqualTo(1);
+        // lo que no se publicó no cuenta como aceptado
+        assertThat(c.resumen()).contains("aceptados=2", "duplicados=1", "rechazados=1", "desconocidos=1",
+                "errores_broker=1");
+    }
+
+    @Test
+    void siKafkaFallaElReintentoDelEmisorSeProcesaYNoSeTrataComoDuplicado() throws Exception {
+        boolean[] caido = {true};
+        List<PublishedBatch> published = new ArrayList<>();
+        EventProducer producer = new EventProducer() {
+            @Override
+            public void publishBatches(List<BatchPublishItem> items) {
+                if (caido[0]) {
+                    throw new KafkaEventProducer.BrokerUnavailableException("down", new RuntimeException());
+                }
+                for (BatchPublishItem item : items) {
+                    published.add(new PublishedBatch(item.loteId(), item.transformadorId(), item.datagramas(), item.critical()));
+                }
+            }
+
+            @Override
+            public void publishFieldReport(Instant recibidoEn, ReporteCampo reporte) {
+                if (caido[0]) {
+                    throw new KafkaEventProducer.BrokerUnavailableException("down", new RuntimeException());
+                }
+            }
+        };
+        IngestionProxy proxy = new IngestionProxy(validator, new IdempotentReceiver(), producer,
+                ReglasEstado.porDefecto());
+        DatagramBatchDto batch = new DatagramBatchDto(UUID.randomUUID().toString(), T0.toString(), new DatagramDto[] {
+            dto(UUID.randomUUID().toString(), "SM-0001", "T-101", "NORMAL"),
+            dto(UUID.randomUUID().toString(), "SM-0002", "T-101", "LAST_GASP")
+        });
+        assertThatThrownBy(() -> proxy.ingestBatch(batch, T0)).isInstanceOf(ServiceUnavailableException.class);
+
+        caido[0] = false;
+        BatchResponse reintento = proxy.ingestBatch(batch, T0);
+        assertThat(reintento.results).extracting(r -> r.status).containsExactly("ACCEPTED", "ACCEPTED");
+        assertThat(published).flatExtracting(PublishedBatch::datagramas).hasSize(2);
+
+        FieldReportDto report = new FieldReportDto(UUID.randomUUID().toString(), "CUAD-03", "T-101", "SM-0002",
+                "FUSIBLE_PRIMARIO_FUNDIDO", T0.toString(), T0.toString(), "", "");
+        caido[0] = true;
+        assertThatThrownBy(() -> proxy.ingestFieldReport(report, T0)).isInstanceOf(ServiceUnavailableException.class);
+        caido[0] = false;
+        assertThat(proxy.ingestFieldReport(report, T0).result).isEqualTo("ACCEPTED");
+    }
+
+    @Test
     void rechazaLoteMayorDe1000YPropagaFalloDeKafka() {
         EventProducer failingProducer = new EventProducer() {
             @Override
