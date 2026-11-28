@@ -15,6 +15,10 @@ Estados: NORMAL, ADVERTENCIA, CORTE, SOSPECHA_FRAUDE. Tres archivos de configura
    NORMAL→NORMAL, VOLTAGE_SAG→ADVERTENCIA (Media, técnico, transitorio), OVERLOAD→ADVERTENCIA (Media, técnico,
    transitorio), LAST_GASP→CORTE (Crítica, técnico, hasta restablecimiento), TAMPER_ALARM→SOSPECHA_FRAUDE (Alta,
    fraude, persistente).
+   La columna opcional `ruta_prioritaria` (true o false, por defecto false) indica si el código viaja por la ruta
+   prioritaria del transporte (en el distribuido, el tópico `eventos-criticos`, ADR 0011): es true en LAST_GASP y
+   TAMPER_ALARM. No cambia el estado, la prioridad ni la retención (se añadió el 2026-11-28 porque TAMPER_ALARM tiene
+   prioridad Alta y quedaba en el tópico de telemetría masiva).
 2. `severidad-estados.csv`: severidad de cada estado: CORTE > SOSPECHA_FRAUDE > ADVERTENCIA > NORMAL.
 3. `eventos-campo.csv`: catálogo cerrado de eventos de campo: código, texto legible (para la consola),
    categoría (técnico/fraude), prioridad, estado resultante y `texto_dataset` (el texto original en

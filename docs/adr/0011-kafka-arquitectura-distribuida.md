@@ -10,8 +10,9 @@ TelemetryProcessing (`BrokerQueue` en el diagrama).
 
 ## Decisión
 - Kafka 3.7.1 en modo KRaft como implementación de `BrokerQueue`, con Spring Kafka en TelemetryProcessing.
-- Tópicos: `telemetria` (8 particiones), `eventos-criticos` (4, separado para que los Last Gasp no esperen detrás de las
-  ráfagas) y `reportes-campo` (4). Clave de partición: `transformer_id`.
+- Tópicos: `telemetria` (8 particiones), `eventos-criticos` (4, separado para que los Last Gasp y las alarmas de manipulación
+  no esperen detrás de las ráfagas; los códigos que van aquí los marca la columna `ruta_prioritaria` de `estados-evento.csv`,
+  ADR 0008) y `reportes-campo` (4). Clave de partición: `transformer_id`.
 - Productor idempotente (`acks=all`, `enable.idempotence=true`). El consumidor confirma el offset solo después de persistir
   (`AckMode.MANUAL_IMMEDIATE`): at-least-once + persistencia idempotente por `datagrama_id`.
 - Las instancias de TelemetryProcessing comparten el grupo `telemetry-processing-group` (Competing Consumers).

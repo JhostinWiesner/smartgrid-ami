@@ -25,7 +25,7 @@ Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) bas
 | Tópico | Clave de partición | Propósito |
 |---|---|---|
 | `telemetria` | `transformadorId` | Datagramas regulares |
-| `eventos-criticos` | `transformadorId` | Datagramas con prioridad `Crítica` (`LAST_GASP`, `TAMPER_ALARM`) |
+| `eventos-criticos` | `transformadorId` | Datagramas cuyo código tiene `ruta_prioritaria=true` en `estados-evento.csv` (hoy `LAST_GASP` y `TAMPER_ALARM`); no depende de la prioridad del código |
 | `reportes-campo` | `transformadorId` | Reportes de cuadrillas |
 
 - **Emisor → Ingestion:** síncrono por Ice; at-least-once con `Outbox`.
