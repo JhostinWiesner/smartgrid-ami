@@ -86,4 +86,16 @@ class CodObserverAndSseTest {
                 .andExpect(status().isOk())
                 .andExpect(request().asyncStarted());
     }
+
+    @Test
+    @WithMockUser(username = "op01", roles = {"OPERADOR"})
+    void lasMetricasSoloLasVeElAdministrador() throws Exception {
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMINISTRADOR"})
+    void elAdministradorVeLasMetricasDelCod() throws Exception {
+        mvc.perform(get("/actuator/metrics/cod.sse.clientes")).andExpect(status().isOk());
+    }
 }

@@ -31,6 +31,8 @@ public class SeguridadConfig {
         http
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/login", "/error", "/css/**", "/js/**", "/vendor/**").permitAll()
+                .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").hasRole(ADMINISTRADOR)
                 .requestMatchers("/admin/**").hasRole(ADMINISTRADOR)
                 .requestMatchers(HttpMethod.GET, "/consola", "/consola/").hasAnyRole(OPERADOR, ADMINISTRADOR)
                 .requestMatchers(HttpMethod.GET, "/api/v1/estado", "/api/v1/estado/stream")
