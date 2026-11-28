@@ -36,7 +36,7 @@ Requisitos: JDK 17 y Docker. Desde la raíz del repositorio:
 ```
 ./gradlew :monolito-base:bootJar
 docker compose -f docker/monolito/docker-compose.yml up -d --build      # app en :8080 y PostgreSQL 16.6 en :5433
-./gradlew :simulador-ami:run --args="--transporte=http --url=http://localhost:8080 --duracion=300 --velocidad=1"
+./gradlew :simulador-ami:run --args="--transporte=http --url=http://localhost:8080 --duracion=300 --velocidad=1"   # HTTP: solo pruebas manuales; las mediciones usan Ice (ADR 0009)
 ```
 
 La base usa `docker/postgres/postgresql.conf` (la misma del distribuido; `shared_buffers = 4GB`: Docker Desktop necesita
@@ -104,12 +104,14 @@ Pasos para la corrida experimental con los 756.864.000 de lecturas (el archivo d
      (±0.01 kWh y porcentaje; clasificación idéntica) y los críticos T-102, T-115, T-205, T-308 y T-412 (4 circuitos críticos).
    - **Anotar el tiempo:** `fin − inicio` de la fila de `analitica.ejecucion` (`duracionSegundos` en el estado de la ejecución).
 4. **Corridas del simulador** (escenario QAW 1: `--velocidad=1 --intervalo=30`), con k = 10, 50 y 100, misma semilla y una
-   `--corrida` y una `--salida` distintas por repetición; entre corridas, `docker/postgres/reiniciar-operacion.sql`:
+   `--corrida` y una `--salida` distintas por repetición; entre corridas, `docker/postgres/reiniciar-operacion.sql`.
+   **Las mediciones usan Ice** (el mismo transporte que el distribuido, ADR 0009); la orquestación completa está en
+   [plan-experimental.md](plan-experimental.md) y [pruebas-sala.md](pruebas-sala.md) (`scripts/pruebas/p1-escalones.sh`):
 
    ```
-   ./gradlew :simulador-ami:run --args="--transporte=http --url=http://localhost:8080 --k=10  --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k10-r1  --salida=salidas/mono-k10-r1"
-   ./gradlew :simulador-ami:run --args="--transporte=http --url=http://localhost:8080 --k=50  --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k50-r1  --salida=salidas/mono-k50-r1"
-   ./gradlew :simulador-ami:run --args="--transporte=http --url=http://localhost:8080 --k=100 --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k100-r1 --salida=salidas/mono-k100-r1"
+   ./gradlew :simulador-ami:run --args="--transporte=ice --ice-proxy='TelemetryIngestor:tcp -h localhost -p 10000' --k=10  --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k10-r1  --salida=salidas/mono-k10-r1"
+   ./gradlew :simulador-ami:run --args="--transporte=ice --ice-proxy='TelemetryIngestor:tcp -h localhost -p 10000' --k=50  --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k50-r1  --salida=salidas/mono-k50-r1"
+   ./gradlew :simulador-ami:run --args="--transporte=ice --ice-proxy='TelemetryIngestor:tcp -h localhost -p 10000' --k=100 --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=mono-k100-r1 --salida=salidas/mono-k100-r1"
    ```
 
    Con `--velocidad=0` solo se busca la saturación. La conciliación y las latencias se calculan con `operacion.lectura`
@@ -154,5 +156,6 @@ Contraseñas **solo para desarrollo** (no usar en producción). Se cargan al arr
 
 ## Notas de calidad de datos
 
-En 3 de los 7 reportes de `eventos_cuadrillas.csv` el medidor pertenece a otro transformador según `medidores.csv`; la ingesta
-los rechaza (ver [calidad-datos.md](calidad-datos.md)).
+En 3 de los 7 reportes de `eventos_cuadrillas.csv` el medidor pertenece a otro transformador según `medidores.csv`. La ingesta
+rechaza esos reportes **tal como vienen en el CSV**; el simulador, al reproducir el CSV, usa el cargador corregido de `comun`
+(sin el medidor inconsistente), así que sus siete reportes se aceptan (ver [calidad-datos.md](calidad-datos.md)).
