@@ -142,7 +142,11 @@ como arriba.
 
 ## Reglas
 - Confirmación del emisor = estar en `aceptados` o `duplicados`; solo entonces sale de la outbox.
-- El estado de un dispositivo es el de su último datagrama (ADR 0008).
+- El estado de un dispositivo **no** es simplemente el de su último datagrama: depende de la retención del código
+  (`TRANSITORIO`, `HASTA_RESTABLECIMIENTO` o `PERSISTENTE`) y tiene una capa vigente y una persistente; el efectivo es el
+  más severo de las dos (ADR 0008, «Retención del estado»).
+- Desempate por instante: una lectura con el mismo instante que el estado vigente no lo termina; un reporte de campo con
+  ese instante sí lo reemplaza (ADR 0008).
 - Los dispositivos se validan contra la topología tal cual (sin normalizar ids); ver
   [calidad-datos.md](calidad-datos.md).
 

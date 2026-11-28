@@ -1,3 +1,9 @@
+> **Documento histórico (2026-11-27).** Plan inicial generado con IA para la arquitectura distribuida. Fue reemplazado por
+> [ARCHITECTURE.md](../../src/arquitectura-distribuida/ARCHITECTURE.md) y los ADR [0011](../adr/0011-kafka-arquitectura-distribuida.md) y
+> [0017](../adr/0017-zeroc-ice-middleware.md). **No refleja la implementación actual**: menciona Ice 3.8 (se usa 3.7.10), el módulo
+> `common-ice` y `slice/` dentro del distribuido (hoy `contratos-ice`), Kafka 3.7.0 y un clúster de 3 brokers (en el laboratorio
+> corre uno). Se conserva como evidencia del proceso (regla 11 de AGENTS.md).
+
 # Plan de Implementación — Arquitectura Distribuida Smart Grid AMI
 
 > [!IMPORTANT]

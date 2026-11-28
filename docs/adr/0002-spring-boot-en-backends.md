@@ -15,3 +15,6 @@ Spring Boot solo en `monolito-base` y `arquitectura-distribuida`. `comun` y `sim
 ## Consecuencias
 - El dominio se prueba con JUnit sin contexto Spring.
 - Los backends construyen sus beans a partir de las clases de `comun`.
+
+## Actualización (2026-11-28)
+El simulador usa también ZeroC Ice como transporte (ADR 0017); sigue sin Spring. La decisión no cambia.

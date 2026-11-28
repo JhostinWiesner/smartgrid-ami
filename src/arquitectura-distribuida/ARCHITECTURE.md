@@ -33,3 +33,20 @@ Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) bas
 - **Kafka → Processing:** commit manual (`AckMode.MANUAL_IMMEDIATE`) solo después de confirmar la transacción en BD.
 - **Processing → OperativeStorage:** `ON CONFLICT (datagrama_id) DO NOTHING` garantiza idempotencia.
 - **Processing → COD:** callback asíncrono Ice (`notifyStateChangeAsync`); el COD entrega actualizaciones en tiempo real a los navegadores vía **SSE** (`/api/v1/estado/stream`), filtradas por los circuitos asignados al operador.
+
+## 4. Varias instancias y suscripción del COD
+
+- **Ingestion y TelemetryProcessing** admiten varias instancias (`2..*`). Las de Processing comparten el grupo de consumidores
+  `telemetry-processing-group` y se reparten las 16 particiones de los tres tópicos (8 + 4 + 4).
+- Cada instancia de Processing solo notifica los cambios de las particiones que consume, así que el **COD se suscribe a todas**
+  (`SMARTGRID_STATE_PUBLISHER_PROXIES`) y se vuelve a suscribir cada `SMARTGRID_SUBSCRIBE_RETRY_MS` (5 s). Cada suscripción
+  devuelve el estado completo.
+- `ElementState` lleva `causeId`, `causeKind` y `causeEmittedAt` (el datagrama o reporte que causó el cambio). El COD aplica un
+  cambio solo si es más nuevo que el que tiene (por `since`, con el desempate del ADR 0008).
+- Endpoints y proxies se configuran por variable de entorno; ver [docs/despliegue-sala.md](../../docs/despliegue-sala.md).
+
+## 5. Pendiente
+
+- **R7 (Analytics, Worker, DataWarehouse y ETL-Ingestor):** en desarrollo; hoy solo existe el esbozo `Analytics.ice`.
+- **Métricas** de los nodos del distribuido (códigos desconocidos, ADR 0008).
+

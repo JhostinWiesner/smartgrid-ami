@@ -116,6 +116,6 @@ máquinas de los experimentos.
 
 ## Consecuencias
 - Las pruebas del monolito y la compilación completa necesitan Docker (en CI, el ejecutor de GitHub lo trae).
-- Un cambio de esquema (V4 a V6) afecta también al distribuido y se coordina por PR (ADR 0015).
+- Un cambio de esquema (V4 a V7) afecta también al distribuido y se coordina por PR (ADR 0015).
 - La prueba de carga mide el costo real de recepción, validación, persistencia y estado, incluido el de los
   sintéticos.
