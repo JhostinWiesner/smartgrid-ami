@@ -1,6 +1,4 @@
-package co.edu.smartgrid.monolito.precarga;
-
-import co.edu.smartgrid.comun.energia.Potencia;
+package co.edu.smartgrid.comun.energia;
 
 import java.io.BufferedReader;
 import java.io.IOException;

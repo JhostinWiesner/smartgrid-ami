@@ -681,3 +681,22 @@ reintento del emisor recibía `DUPLICATE` y el lote se perdía (contradice E2 y 
 si la publicación falla. Pruebas de Ingestion: 10. Verificado con Docker, módulo por módulo: monolito 129, COD 13 (incluye los dos permisos de Actuator),
 Processing 6 y OperativeStorage 1, todas en verde. Una ejecución en paralelo de todos los módulos se detuvo por falta de memoria
 y otras fallaron por un bloqueo de OneDrive sobre `build/test-results` (no eran fallos de prueba): conviene correr los módulos de a uno.
+
+## 2026-11-28 — Fase C: R7 en la arquitectura distribuida (rama `feat/r7-distribuido`)
+
+Decisiones del usuario: Worker SIMD (no se cambia `arquitectura.md`) e Ice como requisito del curso (ADR 0017). **Comun:**
+`AnalisisAnual` (balances y críticos con detalle, antes dentro del servicio del monolito) y `TransformadorTelemetria` (movido desde el
+monolito); el monolito los usa y sus pruebas siguen en verde. **ADR 0019** y contrato `Analytics.ice` tipado. **Desviación respecto
+del plan (D2):** una tarea por mes (12) y no por mes y circuito (48): `lectura_historica` no tiene índices (ADR 0015), así que cada
+tarea del mismo mes recorrería otra vez toda la partición y el distribuido leería 4 veces más datos que el monolito. Nodos nuevos:
+`analytics` (`CoordinadorAnalisis`, `AnalisisServicio`, servants, `EtlIngestor`) y `worker`. COD: API `/api/v1/analisis/**` con el
+mismo JSON del monolito y vista `/consola/r7`. Compose: servicio `dw` (perfil `dw`, puerto 5435). Scripts de sala: `datawarehouse`,
+`analytics`, `worker` y `precarga-distribuido`. Pruebas nuevas: `AnalisisAnualTest` (4), `CoordinadorAnalisisTest` (10),
+`WorkerTest` (5), `R7DistribuidoTest` (4; **960 filas de la referencia y los 5 críticos con 1 worker, con 2 y con un worker
+colgado**), `AnalisisR7Test` (10) y 10 comprobaciones nuevas de `probar-lib.sh`. No se ejecutó con el archivo de 47 GB ni se midió.
+
+**Fase D (preparación de P7, sin mediciones):** `scripts/pruebas/p7-analisis.sh` (lanza el análisis con HTTP Basic en el monolito o en
+la COD, espera, verifica contra la referencia y registra la duración), `verificar_r7.py` (8 pruebas) y `agregar_p7.py` (3 pruebas),
+ambos en el workflow. Probado contra una API de R7 de mentira (resultado correcto: OK; resultado alterado: DIFERENCIAS); **no se
+ejecutó contra los nodos reales ni se midió nada**. La definición de P7 en `plan-experimental.md` es una propuesta pendiente de validar.
+

@@ -2,7 +2,7 @@ package co.edu.smartgrid.monolito;
 
 import co.edu.smartgrid.comun.energia.Potencia;
 import co.edu.smartgrid.monolito.precarga.CargaMasiva;
-import co.edu.smartgrid.monolito.precarga.TransformadorTelemetria;
+import co.edu.smartgrid.comun.energia.TransformadorTelemetria;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

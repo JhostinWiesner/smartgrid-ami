@@ -14,6 +14,8 @@ cat > "$TMP/sala.env" <<EOF
 IP_BROKER=10.0.0.10
 IP_COD=10.0.0.16
 IP_MONOLITO=10.0.0.17
+IP_ANALYTICS=10.0.0.19
+WORKERS="10.0.0.20:1 10.0.0.21:2 10.0.0.21:3"
 INGESTION="10.0.0.11:10000 10.0.0.12:10000"
 PROCESSING="10.0.0.13:10001 10.0.0.13:10011 10.0.0.14:10001"
 DIR_LOGS=$TMP/logs
@@ -53,6 +55,22 @@ debe_fallar "dos instancias en la máquina sin --instancia" elegir_instancia "$P
 mi_ips() { echo 10.9.9.9; }
 debe_fallar "ninguna instancia en la máquina" elegir_instancia "$PROCESSING"
 debe_fallar "instancia fuera de rango" elegir_instancia "$PROCESSING" 9
+
+echo "R7 distribuido (Analytics, DataWarehouse y workers)"
+igual "la base del DataWarehouse sigue a Analytics por defecto" "$IP_BD_DW" "10.0.0.19"
+igual "puerto de Analytics por defecto" "$PUERTO_ICE_ANALYTICS" "10004"
+igual "puerto del DataWarehouse por defecto" "$PUERTO_BD_DW" "5435"
+igual "plazo de tarea por defecto" "$ANALYTICS_TASK_TIMEOUT_MS" "120000"
+igual "worker N explícito" "$(elegir_instancia "$WORKERS" 3)" "10.0.0.21:3"
+mi_ips() { echo 10.0.0.20; }
+igual "worker de esta máquina" "$(elegir_instancia "$WORKERS")" "10.0.0.20:1"
+mi_ips() { echo 10.0.0.21; }
+debe_fallar "dos workers en la máquina sin --instancia" elegir_instancia "$WORKERS"
+igual "nombre del rol worker" "$(resolver_rol worker 2)" "worker-2"
+WORKERS_USADOS=1 cargar_env
+igual "WORKERS_USADOS limita a los primeros" "$WORKERS" "10.0.0.20:1"
+unset WORKERS_USADOS; cargar_env
+mi_ips() { echo 10.9.9.9; }
 
 echo "Unidades de tiempo"
 igual "microsegundos" "$(a_milisegundos '-1500us')" "1.500"

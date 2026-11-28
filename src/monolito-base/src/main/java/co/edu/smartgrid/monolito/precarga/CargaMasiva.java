@@ -1,5 +1,6 @@
 package co.edu.smartgrid.monolito.precarga;
 
+import co.edu.smartgrid.comun.energia.TransformadorTelemetria;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
 import org.slf4j.Logger;

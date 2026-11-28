@@ -35,6 +35,11 @@ cargar_env() {
   PUERTO_ICE_COD="${PUERTO_ICE_COD:-10002}"
   PUERTO_HTTP_COD="${PUERTO_HTTP_COD:-8081}"
   PUERTO_ICE_MONOLITO="${PUERTO_ICE_MONOLITO:-10000}"
+  IP_ANALYTICS="${IP_ANALYTICS:-}"
+  IP_BD_DW="${IP_BD_DW:-$IP_ANALYTICS}"
+  PUERTO_BD_DW="${PUERTO_BD_DW:-5435}"
+  PUERTO_ICE_ANALYTICS="${PUERTO_ICE_ANALYTICS:-10004}"
+  ANALYTICS_TASK_TIMEOUT_MS="${ANALYTICS_TASK_TIMEOUT_MS:-120000}"
   PUERTO_HTTP_MONOLITO="${PUERTO_HTTP_MONOLITO:-8080}"
   ICE_POOL_SIZE="${ICE_POOL_SIZE:-8}"
   ICE_POOL_SIZE_MAX="${ICE_POOL_SIZE_MAX:-32}"
@@ -49,10 +54,12 @@ cargar_env() {
   MIN_DISCO_GB="${MIN_DISCO_GB:-10}"
   INGESTION="${INGESTION:-}"
   PROCESSING="${PROCESSING:-}"
+  WORKERS="${WORKERS:-}"
   # Con INGESTION_USADAS / PROCESSING_USADAS = N solo se usan las primeras N instancias de la lista (los scripts de
   # pruebas cambian así la configuración de la corrida sin tocar sala.env)
   INGESTION="$(primeras_instancias "$INGESTION" "${INGESTION_USADAS:-}")"
   PROCESSING="$(primeras_instancias "$PROCESSING" "${PROCESSING_USADAS:-}")"
+  WORKERS="$(primeras_instancias "$WORKERS" "${WORKERS_USADOS:-}")"
   export JAVA_HOME="${JAVA_HOME:-}"
   [ -z "$JAVA_HOME" ] && unset JAVA_HOME
   JAVA_BIN="${JAVA_HOME:+$JAVA_HOME/bin/}java"
@@ -264,6 +271,12 @@ lanzar() {
   nohup "$@" >>"$log" 2>&1 &
   echo $! > "$pidf"
   ln -sf "$log" "$DIR_LOGS/$rol.log" 2>/dev/null || true
+  if [ "$puerto" = "-" ]; then   # rol sin puerto (worker): basta con que siga vivo tras unos segundos
+    sleep 5
+    kill -0 "$(cat "$pidf")" 2>/dev/null || { tail -20 "$log" >&2; fallar "$rol terminó al arrancar (ver $log)"; }
+    info "OK $rol corriendo (pid $(cat "$pidf"))"
+    return
+  fi
   local t=0
   while ! puerto_responde 127.0.0.1 "$puerto"; do
     kill -0 "$(cat "$pidf")" 2>/dev/null || { tail -20 "$log" >&2; fallar "$rol terminó al arrancar (ver $log)"; }
@@ -313,6 +326,7 @@ resolver_rol() {   # rol [instancia]
   case "$1" in
     processing) e="$(elegir_instancia "$PROCESSING" "${2:-}")"; echo "processing-${e##*:}" ;;
     ingestion)  e="$(elegir_instancia "$INGESTION" "${2:-}")";  echo "ingestion-${e##*:}" ;;
+    worker)     e="$(elegir_instancia "$WORKERS" "${2:-}")";    echo "worker-${e##*:}" ;;
     *) echo "$1" ;;
   esac
 }
@@ -331,7 +345,9 @@ detener_rol() {
         docker compose -f "$REPO_DIR/docker/monolito/docker-compose.yml" stop app >/dev/null
       fi ;;
     broker-y-base)
-      docker compose -f "$REPO_DIR/docker/distribuido/docker-compose.yml" stop >/dev/null ;;
+      docker compose -f "$REPO_DIR/docker/distribuido/docker-compose.yml" stop kafka db >/dev/null ;;
+    datawarehouse)
+      docker compose -f "$REPO_DIR/docker/distribuido/docker-compose.yml" --profile dw stop dw >/dev/null ;;
     *)
       pidf="$(archivo_pid "$nombre")"
       [ -f "$pidf" ] || fallar "No hay pid de $nombre en $DIR_LOGS (¿corre en esta máquina?)"

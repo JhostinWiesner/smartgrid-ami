@@ -48,3 +48,5 @@ smartgrid:
     # se sigue aceptando como caso de un elemento
     state-publisher-proxies: ${SMARTGRID_STATE_PUBLISHER_PROXIES:${SMARTGRID_STATE_PUBLISHER_PROXY:StatePublisher:tcp -h localhost -p 10001}}
     subscribe-retry-ms: ${SMARTGRID_SUBSCRIBE_RETRY_MS:5000}
+    # ReportsService del nodo Analytics (R7, ADR 0014); vacío = sin R7 (la API contesta 503)
+    reports-service-proxy: ${SMARTGRID_REPORTS_SERVICE_PROXY:ReportsService:tcp -h localhost -p 10004}

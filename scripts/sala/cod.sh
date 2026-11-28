@@ -4,6 +4,7 @@
 # Uso: scripts/sala/cod.sh [--primer-plano]
 #
 # Consola: http://IP_COD:PUERTO_HTTP_COD/consola (usuarios en docs/monolito.md). Necesita PostgreSQL del distribuido.
+# R7 (/consola/r7) usa el nodo Analytics si IP_ANALYTICS está definida en sala.env; sin él, la API de R7 contesta 503.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 set -euo pipefail
@@ -25,5 +26,6 @@ export SMARTGRID_COD_ICE_ENDPOINTS="tcp -h 0.0.0.0 -p $PUERTO_ICE_COD"
 export SMARTGRID_COD_ICE_PUBLISHED_ENDPOINTS="tcp -h ${IP_COD:?falta IP_COD} -p $PUERTO_ICE_COD"
 export SMARTGRID_STATE_PUBLISHER_PROXIES="$(lista_proxies_ice StatePublisher "$PROCESSING")"
 export SMARTGRID_POLLING_MS=1000
+[ -z "$IP_ANALYTICS" ] || export SMARTGRID_REPORTS_SERVICE_PROXY="ReportsService:tcp -h $IP_ANALYTICS -p $PUERTO_ICE_ANALYTICS"
 lanzar cod "$PUERTO_HTTP_COD" "$JAVA_BIN" $JAVA_OPTS_BACKEND -Duser.timezone=UTC \
   -jar "$REPO_DIR/src/arquitectura-distribuida/cod/build/libs/cod.jar"

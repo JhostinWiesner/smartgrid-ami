@@ -1,7 +1,7 @@
 # Plan experimental
 
 Pruebas P1–P6 que comparan el monolito con la arquitectura distribuida (sección 5.2 del informe). **P7 es el análisis anual
-R7 (Master-Worker) y queda fuera de este plan** (lo desarrolla otra persona). Los escenarios de calidad E1–E6 están en
+R7 (Master-Worker)**: su definición está al final como **propuesta** pendiente de validar por quien la defina. Los escenarios de calidad E1–E6 están en
 [arquitectura.md](arquitectura.md) §2; la comparación, en §7. Cómo se ejecutan: [pruebas-sala.md](pruebas-sala.md).
 
 ## Condiciones comunes
@@ -48,3 +48,18 @@ Se anotan aquí para que el informe las cite y se puedan cambiar sin tocar el c�
 | P5, polling | El del monolito es el de la consola real (`data-polling` de `/consola`, 1 s) |
 | Saturación | Primer escalón en que el throughput crece menos de 5 % o la p95 de la latencia supera 1 s |
 | Recuperación | Primer instante en que la media móvil de 5 s vuelve al 90 % del throughput previo a la falla (promedio de los 30 s anteriores) |
+
+## P7 Análisis anual (R7, E5) — PROPUESTA pendiente de validar
+Definición propuesta para que la valide quien defina P7; el script ya existe ([pruebas-sala.md](pruebas-sala.md)) y es fácil de ajustar.
+
+| Prueba | Escenario | Configuración | Qué se mide | Corridas |
+|---|---|---|---|---|
+| **P7 Análisis anual** | E5 | Año completo ya precargado (756.864.000 filas). Monolito (1 trabajador) y distribuido con 1, 2 y 4 workers; después, el distribuido con todos los nodos en una sola máquina para separar el efecto de los patrones del de sumar máquinas y discos ([arquitectura.md](arquitectura.md) §7) | Duración del análisis (`fin − inicio` de `analitica.ejecucion`), aceleración T(1)/T(N) y eficiencia frente a 0,7 · N, y las 960 filas y los críticos contra la referencia | 3 × (monolito + 3 configuraciones del distribuido) = 12, más 3 × 2 en una sola máquina = 6 |
+
+- **La precarga no entra en la medición**: se hace una vez y su tiempo se reporta aparte (ADR 0012). El script no precarga ni reinicia nodos.
+- **El resultado debe coincidir** con `balance_mensual_referencia.csv` (±0,01, clasificación idéntica) y con los críticos T-102, T-115,
+  T-205, T-308 y T-412; una corrida que no coincide queda marcada `DIFERENCIAS` y no entra en los promedios.
+- **Límite del reparto** (ADR 0019): el año se divide en 12 tareas (una por mes). Con N workers la mejora máxima depende de cuántas
+  tareas le tocan al más cargado (con 4 workers, 3 cada uno; con 5, uno recibe 3 y la aceleración deja de ser lineal).
+- **Número de workers**: lo fija quien arranca los nodos (`WORKERS_USADOS` y `scripts/sala/worker.sh`); `--workers=N` solo nombra la
+  corrida y avisa si el análisis informa otro número.

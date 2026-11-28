@@ -48,5 +48,28 @@ services:
       timeout: 3s
       retries: 20
 
+  # DataWarehouse de R7 (ADR 0019): PostgreSQL propio, solo con el esquema analitica. No arranca con el resto:
+  # scripts/sala/datawarehouse.sh lo levanta con el perfil dw (puede ir en otra máquina).
+  dw:
+    profiles: ["dw"]
+    image: postgres:16.6
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    environment:
+      POSTGRES_DB: smartgrid
+      POSTGRES_USER: smartgrid
+      POSTGRES_PASSWORD: smartgrid
+    ports:
+      - "${PUERTO_BD_DW:-5435}:5432"
+    shm_size: 1gb
+    volumes:
+      - dw-datos:/var/lib/postgresql/data
+      - ../postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartgrid -d smartgrid"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   distribuido-datos:
+  dw-datos:

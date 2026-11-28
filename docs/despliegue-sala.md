@@ -23,7 +23,10 @@ mediciones de [arquitectura.md](arquitectura.md) §2 y §7. El repositorio se cl
 | `INGESTION` (2 o más) | Ingestion | `ingestion.sh` | `TelemetryIngestor` Ice → validación → Kafka | 10000 (Ice) |
 | `PROCESSING` (2 o más) | TelemetryProcessing | `processing.sh` | Consume Kafka (grupo compartido), persiste, `StatePublisher` Ice | 10001 (Ice) |
 | `IP_OPERATIVE_STORAGE` | OperativeStorage | `operative-storage.sh` | `PersistenceService` Ice (solo con `PROCESSING_PERSISTENCE_MODE=ice`) | 10003 (Ice) |
-| `IP_COD` | COD | `cod.sh` | Consola (SSE), `MonitoringObserver` Ice, usuarios; se suscribe a **todas** las instancias de Processing | 8081 (HTTP), 10002 (Ice) |
+| `IP_COD` | COD | `cod.sh` | Consola (SSE), `MonitoringObserver` Ice, usuarios y R7 (`/consola/r7`); se suscribe a **todas** las instancias de Processing | 8081 (HTTP), 10002 (Ice) |
+| `IP_BD_DW` | DataWarehouse | `datawarehouse.sh` | PostgreSQL 16.6 propio del análisis anual (Docker, perfil `dw`) | 5435 |
+| `IP_ANALYTICS` | Analytics | `analytics.sh` | `ReportsCoordinator` y `ReportsService` Ice (R7) | 10004 (Ice) |
+| `WORKERS` (1 o más) | Worker | `worker.sh` | `AnalyticsWorker`: pide tareas y lee del DataWarehouse | — |
 | `IP_MONOLITO` | Monolito | `monolito.sh` | Aplicación y su PostgreSQL (Docker Compose) | 10000 (Ice), 8080 (HTTP), 5433 (PostgreSQL) |
 | `IP_SIMULADOR` | Simulador | `simulador.sh` | Genera la carga contra el monolito o el distribuido | — |
 
@@ -47,6 +50,10 @@ archivo; nada queda fijo en `localhost`:
 | `SMARTGRID_PROCESSING_ICE_ENDPOINTS` | Processing | endpoint Ice propio de cada instancia |
 | `SMARTGRID_OPERATIVE_STORAGE_PROXY`, `SMARTGRID_PERSISTENCE_MODE` | Processing | proxy del `PersistenceService` y modo `jdbc`/`ice` |
 | `SMARTGRID_OPERATIVE_STORAGE_ICE_ENDPOINTS` | OperativeStorage | endpoint Ice |
+| `SMARTGRID_DW_URL` (`_USER`, `_PASSWORD`) | Analytics, Worker | URL JDBC del DataWarehouse |
+| `SMARTGRID_ANALYTICS_ICE_ENDPOINTS`, `SMARTGRID_ANALYTICS_TASK_TIMEOUT_MS` | Analytics | endpoint Ice y plazo de una tarea |
+| `SMARTGRID_ANALYTICS_PROXY`, `SMARTGRID_WORKER_ID` | Worker | proxy del `ReportsCoordinator` e id del worker |
+| `SMARTGRID_REPORTS_SERVICE_PROXY` | COD | proxy del `ReportsService` (R7) |
 | `SMARTGRID_STATE_PUBLISHER_PROXIES` | COD | lista (separada por comas) de `StatePublisher` de cada Processing |
 | `SMARTGRID_COD_ICE_ENDPOINTS`, `SMARTGRID_COD_ICE_PUBLISHED_ENDPOINTS` | COD | endpoint Ice del observer y el que anuncia (con la IP del COD) |
 | `SMARTGRID_ICE_ENDPOINTS`, `SMARTGRID_ICE_POOL_SIZE`, `_SIZE_MAX` | monolito | endpoint Ice y thread pool |
@@ -76,6 +83,9 @@ del monolito), porque `docker-proxy` acepta conexiones en el puerto publicado an
    4. `ingestion.sh` en cada máquina de `INGESTION`.
    5. `cod.sh`.
    6. `simulador.sh --objetivo=distribuido ...` en la máquina del simulador.
+   7. **R7 (análisis anual):** `datawarehouse.sh`, `precarga-distribuido.sh RUTA_CSV` (una sola vez; su tiempo se reporta aparte),
+      `analytics.sh` y `worker.sh` en cada máquina de `WORKERS`; el COD debe arrancar con `IP_ANALYTICS` definida. Después,
+      como `analista`, lanzar el análisis desde `/consola/r7` o con `POST /api/v1/analisis`.
 3. **Monolito:** `monolito.sh` y `simulador.sh --objetivo=monolito ...`.
 
 El COD puede arrancar antes que Processing: reintenta la suscripción cada 5 s (`SMARTGRID_SUBSCRIBE_RETRY_MS`) y vuelve a pedir el
@@ -89,6 +99,9 @@ estado completo cada vez, así que una instancia que se cae y vuelve se registra
 | Ingestion | `nc -vz IP 10000`; el log (`DIR_LOGS/ingestion-<puerto>.log`) dice «Nodo Ingestion iniciado … (thread pool 8..32)» |
 | Processing | `nc -vz IP 10001`; el log muestra las particiones asignadas (`partitions assigned`); con dos instancias se reparten las 16 (8 de `telemetria`, 4 de `eventos-criticos` y 4 de `reportes-campo`) |
 | OperativeStorage | `nc -vz IP 10003` |
+| DataWarehouse | `nc -vz IP_BD_DW 5435`; `PRECARGA OK: 756864000 filas` al terminar la precarga |
+| Analytics | `nc -vz IP_ANALYTICS 10004`; el log dice «Analytics activo en [...]» |
+| Worker | el log dice «Worker worker-N registrado; esperando tareas» y, con un análisis en curso, «tarea M01 (mes 1) entregada» |
 | COD | `curl -s -o /dev/null -w '%{http_code}' http://IP_COD:8081/login` da 200; el log dice «COD [cod-1] suscrito a StatePublisher [...]» una vez por instancia de Processing |
 | Monolito | `curl -s http://IP_MONOLITO:8080/actuator/health` y `nc -vz IP_MONOLITO 10000` |
 | Extremo a extremo | `simulador.sh --objetivo=... --corrida=prueba -- --k=1 --duracion=60 --velocidad=10`: `aceptados = emitidos` y `sin confirmar = 0` |

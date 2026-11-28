@@ -1,12 +1,7 @@
 package co.edu.smartgrid.monolito.analitica;
 
-import co.edu.smartgrid.comun.balance.Balance;
-import co.edu.smartgrid.comun.balance.BalanceCircuito;
-import co.edu.smartgrid.comun.balance.BalanceTransformador;
-import co.edu.smartgrid.comun.balance.ClasificacionPerdidas;
-import co.edu.smartgrid.comun.balance.Criticos;
+import co.edu.smartgrid.comun.balance.AnalisisAnual;
 import co.edu.smartgrid.comun.energia.AcumuladorPotencia;
-import co.edu.smartgrid.comun.modelo.Circuito;
 import co.edu.smartgrid.comun.topologia.Topologia;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,11 +15,6 @@ import java.sql.ResultSet;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -147,43 +137,13 @@ public class AnalisisService {
             con.commit();
         }
         var potencia = acumulador.resultado();
-        List<BalanceTransformador> balances = Balance.calcular(topologia, potencia);
-        List<BalanceCircuito> circuitos = Balance.circuitos(topologia, balances);
+        AnalisisAnual.Resultado resultado = AnalisisAnual.calcular(topologia, potencia);
         repo.guardarEnergia(id, potencia);
-        repo.guardarBalances(id, balances);
-        repo.guardarBalancesCircuito(id, circuitos);
-        guardarCriticos(id, balances);
+        repo.guardarBalances(id, resultado.balancesTransformador());
+        repo.guardarBalancesCircuito(id, resultado.balancesCircuito());
+        for (AnalisisAnual.CriticoDetalle c : resultado.criticos()) {
+            repo.guardarCritico(id, c.tipo(), c.elementoId(), c.primerMes(), c.mesesAltoRiesgo());
+        }
         return lecturas;
-    }
-
-    /**
-     * Transformador crítico: ALTO RIESGO en 2 o más meses consecutivos; {@code primer_mes} = primer mes del primer par
-     * consecutivo y {@code meses_alto_riesgo} = total de meses en ALTO RIESGO. Circuito crítico: el menor
-     * {@code primer_mes} de sus transformadores críticos y la suma de sus meses.
-     */
-    private void guardarCriticos(UUID id, List<BalanceTransformador> balances) {
-        Set<String> criticos = Criticos.transformadoresCriticos(balances);
-        Map<String, TreeSet<YearMonth>> altos = new java.util.HashMap<>();
-        for (BalanceTransformador b : balances) {
-            if (criticos.contains(b.transformadorId()) && ClasificacionPerdidas.esAltoRiesgo(b.clasificacion())) {
-                altos.computeIfAbsent(b.transformadorId(), k -> new TreeSet<>()).add(b.mes());
-            }
-        }
-        Map<String, YearMonth> primerMes = new java.util.HashMap<>();
-        List<String> ordenados = new ArrayList<>(criticos);
-        ordenados.sort(String::compareTo);
-        for (String t : ordenados) {
-            TreeSet<YearMonth> meses = altos.get(t);
-            YearMonth primero = meses.stream().filter(m -> meses.contains(m.plusMonths(1))).findFirst().orElseThrow();
-            primerMes.put(t, primero);
-            repo.guardarCritico(id, "TRANSFORMADOR", t, primero, meses.size());
-        }
-        for (String circuito : new TreeSet<>(Criticos.circuitosCriticos(topologia, criticos))) {
-            Circuito c = topologia.circuito(circuito);
-            List<String> suyos = c.transformadorIds().stream().filter(criticos::contains).toList();
-            YearMonth primero = suyos.stream().map(primerMes::get).min(YearMonth::compareTo).orElseThrow();
-            int meses = suyos.stream().mapToInt(t -> altos.get(t).size()).sum();
-            repo.guardarCritico(id, "CIRCUITO", circuito, primero, meses);
-        }
     }
 }
