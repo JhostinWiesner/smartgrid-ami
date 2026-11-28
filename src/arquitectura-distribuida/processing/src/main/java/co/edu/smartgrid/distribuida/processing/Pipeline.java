@@ -52,9 +52,11 @@ public class Pipeline {
     private final NetworkStateCache cache;
     private final ElementLocks locks;
     private final StatePublisher publisher;
+    private final MetricasProcessing metricas;
 
     public Pipeline(PersistenceAPI persistence, ReglasEstado reglas, CatalogoEventosCampo catalogo,
-                    Topologia topologia, NetworkStateCache cache, ElementLocks locks, StatePublisher publisher) {
+                    Topologia topologia, NetworkStateCache cache, ElementLocks locks, StatePublisher publisher,
+                    MetricasProcessing metricas) {
         this.persistence = persistence;
         this.reglas = reglas;
         this.catalogo = catalogo;
@@ -62,6 +64,7 @@ public class Pipeline {
         this.cache = cache;
         this.locks = locks;
         this.publisher = publisher;
+        this.metricas = metricas;
     }
 
     /** Procesa un evento de lote de telemetría con locks por transformador y transacción. */
@@ -71,7 +74,12 @@ public class Pipeline {
         }
         Set<String> transformadores = new TreeSet<>();
         event.datagramas().forEach(d -> transformadores.add(d.transformadorId()));
-        return withLocks(transformadores, () -> executeBatchTransaction(event));
+        long inicio = System.nanoTime();
+        Set<UUID> insertados = withLocks(transformadores, () -> executeBatchTransaction(event));
+        // Se cuenta al terminar la transaccion: si hace rollback y Kafka reentrega, no se cuenta dos veces
+        metricas.lote(java.time.Duration.ofNanos(System.nanoTime() - inicio));
+        metricas.datagramas(insertados.size(), event.datagramas().size() - insertados.size());
+        return insertados;
     }
 
     /** Procesa un evento de reporte de campo con lock del transformador y transacción. */
@@ -107,6 +115,8 @@ public class Pipeline {
         List<Runnable> afterCommitCache = new ArrayList<>();
         List<StateUpdate> afterCommitNotifications = new ArrayList<>();
         Map<String, NetworkStateCache.CalculoCircuito> circuitosDelTrabajo = new HashMap<>();
+        int[] desconocidos = {0};
+        afterCommitCache.add(() -> metricas.eventosDesconocidos(desconocidos[0]));
 
         Map<String, List<Datagrama>> porTransformador = nuevos.stream()
                 .collect(Collectors.groupingBy(Datagrama::transformadorId, TreeMap::new, Collectors.toList()));
@@ -129,6 +139,9 @@ public class Pipeline {
                     InterpretacionEvento i = reglas.interpretar(dg.codigoEvento());
                     actual = reglas.aplicarDatagrama(actual, dg.codigoEvento(), dg.timestamp());
                     EstadoOperativo despues = reglas.efectivo(actual);
+                    if (i.desconocido()) {
+                        desconocidos[0]++;
+                    }
                     if (i.desconocido() || i.estado().orElseThrow() != EstadoOperativo.NORMAL) {
                         eventos.add(new FilaEvento(dg.id(), "DATAGRAMA", dispositivoId, transformadorId,
                                 i.codigoRegistrado(), i.desconocido(), i.categoria().orElse(null),
