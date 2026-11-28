@@ -25,6 +25,12 @@ server:
     session:
       timeout: ${SMARTGRID_SESION_INACTIVIDAD:30m}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info
+
 smartgrid:
   data-dir: ${SMARTGRID_DATA_DIR:data}
   consola:

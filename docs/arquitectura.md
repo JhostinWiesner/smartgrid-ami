@@ -177,7 +177,8 @@ no está en `docs/diagramas/`); los cambios marcados con ⚠ están acordados pe
   Tras un rebalanceo dos instancias pueden notificar el mismo elemento: el COD aplica un cambio solo si es más nuevo que el que
   tiene, por el instante del datagrama que lo causó (`since`), con el desempate del ADR 0008 (con el mismo instante un datagrama
   no reemplaza al vigente y un reporte de campo sí). Cada `ElementState` lleva `causeId`, `causeKind` y `causeEmittedAt`.
-- **Kafka** (ADR 0011) entre Ingestion y TelemetryProcessing: tópicos `telemetria` (8 particiones), `eventos-criticos` (4) y
+- **Kafka** (ADR 0011) entre Ingestion y TelemetryProcessing: tópicos `telemetria` (8 particiones), `eventos-criticos` (4; los
+  códigos con `ruta_prioritaria=true`, hoy LAST_GASP y TAMPER_ALARM) y
   `reportes-campo` (4), clave `transformer_id`, productor idempotente con `acks=all`, y confirmación del consumidor solo
   después de persistir. Las instancias de TelemetryProcessing forman un grupo de consumidores (Competing Consumers).
 - **En el laboratorio** corre un solo broker con factor de replicación 1; los 3 brokers del ADR 0011 son el objetivo y no se

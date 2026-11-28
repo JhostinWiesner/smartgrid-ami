@@ -47,9 +47,9 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 ## Estado actual (actualizar en cada PR)
 | Módulo | Estado | Responsable | Notas |
 |---|---|---|---|
-| comun | Fases 1 y 3 (68 pruebas en verde) | JhostinWiesner | Energía por integral (ADR 0006); retención (ADR 0008); vatios exactos, coordenadas, usuarios, migraciones V1 a V7 y cargador de cuadrillas que corrige el medidor inconsistente |
+| comun | Fases 1 y 3 (71 pruebas en verde) | JhostinWiesner | Energía por integral (ADR 0006); retención (ADR 0008); vatios exactos, coordenadas, usuarios, migraciones V1 a V7 y cargador de cuadrillas que corrige el medidor inconsistente |
 | simulador-ami | Fase 2 completa, en `main` (61 pruebas en verde) | JhostinWiesner | FieldTerminal por cuadrilla (con MaintenanceApp y Outbox propios), cortes por macromedidor y por terminal; ver docs/simulador.md |
-| monolito-base | Fase 3 cerrada, en `main` (127 pruebas, sin re-verificar en la última revisión: necesitan Docker): recepción por HTTP y por ZeroC Ice (servant síncrono, `contratos-ice`), reportes, consola, precarga, análisis, Docker, métricas y extremo a extremo | JhostinWiesner | Ver docs/monolito.md; pruebas con Testcontainers (necesita Docker) |
+| monolito-base | Fase 3 cerrada, en `main` (129 pruebas en verde con Docker): recepción por HTTP y por ZeroC Ice (servant síncrono, `contratos-ice`), reportes, consola, precarga, análisis, Docker, métricas y extremo a extremo | JhostinWiesner | Ver docs/monolito.md; pruebas con Testcontainers (necesita Docker) |
 | contratos-ice | Contratos Slice compartidos (Telemetry, StateObserver, Persistence; Analytics en esbozo) | Compartido | ZeroC Ice 3.7.10 (ADR 0017); necesita `slice2java` |
 | cliente-medicion | Cliente de E3 (8 pruebas en verde) | JhostinWiesner | Ver docs/cliente-medicion.md |
 | arquitectura-distribuida | Ingestion, Kafka, TelemetryProcessing, OperativeStorage y COD implementados; Analytics y Worker (R7) en desarrollo | Alejandro Murillo | ZeroC Ice + Kafka (ADR 0011, 0017); ver src/arquitectura-distribuida/README.md |

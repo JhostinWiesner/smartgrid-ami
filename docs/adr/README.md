@@ -21,3 +21,4 @@
 | 0015 | [Esquema de base de datos compartido](0015-esquema-base-de-datos.md) | Aceptado |
 | 0016 | [Monolito: dependencias y decisiones de implementación](0016-monolito-dependencias-y-decisiones.md) | Aceptado |
 | 0017 | [ZeroC Ice como middleware RPC en la arquitectura distribuida](0017-zeroc-ice-middleware.md) | Aceptado |
+| 0018 | [Métricas de la arquitectura distribuida](0018-metricas-distribuido.md) | Aceptado |
