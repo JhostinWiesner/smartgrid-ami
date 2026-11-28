@@ -168,24 +168,36 @@ La cuenta `usuario` es **compartida con otros equipos**: no deje credenciales pe
    a cada máquina. En cada una:
    ```bash
    git -c core.sshCommand="ssh -i ~/.ssh/id_github_smartgrid -o StrictHostKeyChecking=accept-new" \
-     clone git@github.com:JhostinWiesner/smartgrid-ami.git ~/smartgrid-ami-equipo
-   cd ~/smartgrid-ami-equipo
+     clone git@github.com:JhostinWiesner/smartgrid-ami.git ~/smartgrid-ami-murillos
+   cd ~/smartgrid-ami-murillos
    git config core.sshCommand "ssh -i ~/.ssh/id_github_smartgrid"
    git remote set-url --push origin NO_PUSH
    cp scripts/sala/sala.env.104m scripts/sala/sala.env
    ```
    Si el puerto 22 hacia GitHub está bloqueado: `ssh://git@ssh.github.com:443/JhostinWiesner/smartgrid-ami.git`.
-3. **Chequeo previo** en cada máquina (`scripts/sala/chequeo-previo.sh <puertos del rol>`).
+3. **Chequeo previo de todas las máquinas**, desde 104m12: `scripts/sala/en-todas.sh --chequeo` (cada máquina con los
+   puertos que abre su rol; deben estar libres, así que se corre con todo detenido).
    El límite de desfase del reloj es de 10 ms solo en 104m12 (simulador), 104m03 y 104m16 (las bases): son los únicos
    relojes que entran en las latencias (`emitido_en` y `persistido_en`). En las demás es de 25 ms, porque timesyncd las
    deja a 13-16 ms del NTP y sin sudo no se puede instalar chrony (ver `sala.env.104m`).
-4. **Antes de cada sesión**, confirme que las máquinas siguen libres (carga, contenedores y puertos):
-   ```bash
-   for ip in 112 116 103 104 105 106 108 109 130 124 126 101; do
-     ssh -i ~/.ssh/id_smartgrid -o BatchMode=yes usuario@10.0.0.$ip \
-       'printf "%-7s carga %s | contenedores %s\n" "$(hostname)" "$(cut -d" " -f1 /proc/loadavg)" "$(docker ps -q | wc -l)"'
-   done
-   ```
+
+### En cada sesión (desde 104m12)
+`scripts/sala/en-todas.sh` ejecuta algo en todas las máquinas de `sala.env` y antepone a cada línea el nombre y los roles de
+la máquina (`--lista` muestra la asignación).
+
+1. **Turnos.** El simulador (104m12) es compartido: nunca corran dos pruebas a la vez. Avisen al equipo al empezar y al
+   terminar.
+2. **Sesión de `tmux`**, para que una prueba larga no se corte si se cae la conexión ssh:
+   `tmux new -s smartgrid` (o `tmux attach -t smartgrid` si ya existe). Salir sin detener la prueba: `Ctrl+B` y luego `D`.
+   `screen` también está instalado.
+3. **Actualizar** el repositorio y `sala.env` en todas: `scripts/sala/en-todas.sh --actualizar` (`git pull` y copia de
+   `sala.env.104m`; todas deben quedar en el mismo commit).
+4. **Máquinas libres**: `scripts/sala/en-todas.sh --libres` (carga, memoria usada y contenedores). Si aparece carga o
+   contenedores nuevos de otro equipo, espere o cambie la máquina en `sala.env.104m`.
+5. **Pruebas**: `scripts/pruebas/pN-*.sh` (ver [pruebas-sala.md](pruebas-sala.md)).
+6. **Al terminar, copie los resultados a su PC** (la cuenta es compartida y `/var/tmp` se limpia sola):
+   `scp -r usuario@10.0.1.112:/var/tmp/smartgrid-murillos-salidas ./salidas-sala`. Al repositorio solo van los agregados
+   (`corridas-pN.csv`, `promedios-pN.csv`); las salidas crudas, a la carpeta compartida del equipo.
 
 **Al terminar el proyecto:** borre la deploy key en GitHub, `rm ~/.ssh/id_github_smartgrid*` en cada máquina y la línea
 `smartgrid-ami` de `~/.ssh/authorized_keys` (`sed -i '/ smartgrid-ami$/d' ~/.ssh/authorized_keys`).
