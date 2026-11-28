@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Detiene un rol arrancado con los scripts de sala.
 # Uso: scripts/sala/detener.sh ROL [--instancia N] [--kill]
-#   ROL: ingestion, processing, cod, operative-storage, monolito, broker-y-base
+#   ROL: ingestion, processing, cod, operative-storage, analytics, worker, monolito, broker-y-base, datawarehouse
 #   --kill: SIGKILL en vez de SIGTERM (simula la caída de un nodo; ver scripts/pruebas/matar.sh)
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
