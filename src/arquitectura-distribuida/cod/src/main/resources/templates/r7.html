@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Balance R7 · Smart Grid AMI</title>
+    <link rel="stylesheet" th:href="@{/css/base.css}">
+</head>
+<body>
+<div th:replace="~{fragmentos :: barra}"></div>
+<main>
+    <h1>Balance energético y pérdidas (R7)</h1>
+    <p><button id="lanzar" type="button">Lanzar análisis anual</button> <span id="aviso" th:text="${aviso}"></span></p>
+    <table>
+        <thead><tr><th>Ejecución</th><th>Implementación</th><th>Estado</th><th>Inicio (UTC)</th><th>Fin (UTC)</th><th>Lecturas</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="e : ${ejecuciones}">
+            <td th:text="${e.id}">id</td><td th:text="${e.implementacion}">MONOLITO</td><td th:text="${e.estado}">COMPLETADA</td>
+            <td th:text="${e.inicio}">inicio</td><td th:text="${e.fin}">fin</td><td th:text="${e.lecturas}">0</td>
+            <td><button type="button" class="secundario ver" th:data-id="${e.id}">Ver resultados</button></td>
+        </tr>
+        </tbody>
+    </table>
+    <h2>Transformadores y circuitos críticos</h2>
+    <table id="criticos"><thead><tr><th>Tipo</th><th>Elemento</th><th>Primer mes</th><th>Meses en ALTO RIESGO</th></tr></thead><tbody></tbody></table>
+    <h2>Balance por transformador (solo ALTO RIESGO)</h2>
+    <table id="balance"><thead><tr><th>Mes</th><th>Transformador</th><th>Inyectada kWh</th><th>Registrada kWh</th><th>Pérdidas kWh</th><th>%</th><th>Clasificación</th></tr></thead><tbody></tbody></table>
+</main>
+<script th:src="@{/js/r7.js}"></script>
+</body>
+</html>
