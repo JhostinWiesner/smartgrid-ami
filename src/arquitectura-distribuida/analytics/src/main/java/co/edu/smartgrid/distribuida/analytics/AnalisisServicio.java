@@ -8,6 +8,7 @@ import co.edu.smartgrid.distribuida.analytics.CoordinadorAnalisis.Recepcion;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -52,6 +53,7 @@ public class AnalisisServicio {
     private volatile UUID actualId;
     private volatile Instant inicio;
 
+    @Autowired
     public AnalisisServicio(AnalisisRepository repo, Topologia topologia, TransactionTemplate tx,
                             @Value("${smartgrid.analytics.task-timeout-ms:120000}") long plazoMs,
                             @Value("${smartgrid.analytics.max-intentos:3}") int maxIntentos) {
