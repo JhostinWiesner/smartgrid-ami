@@ -45,8 +45,11 @@ Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) bas
   cambio solo si es más nuevo que el que tiene (por `since`, con el desempate del ADR 0008).
 - Endpoints y proxies se configuran por variable de entorno; ver [docs/despliegue-sala.md](../../docs/despliegue-sala.md).
 
-## 5. Pendiente
+## 5. Métricas
+
+Contadores de Ingestion y Processing (en el log) y gauge del COD (`/actuator/metrics`); ver [ADR 0018](../../docs/adr/0018-metricas-distribuido.md).
+
+## 6. Pendiente
 
 - **R7 (Analytics, Worker, DataWarehouse y ETL-Ingestor):** en desarrollo; hoy solo existe el esbozo `Analytics.ice`.
-- **Métricas** de los nodos del distribuido (códigos desconocidos, ADR 0008).
 

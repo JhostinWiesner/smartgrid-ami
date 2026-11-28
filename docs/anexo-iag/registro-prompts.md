@@ -670,3 +670,13 @@ cliente-medicion 8; el monolito (127) no se re-verificó por no tener Docker act
 Flynn del Worker (SIMD/MIMD) y origen de la exigencia de Ice en el ADR 0017. La corrección del enrutamiento de TAMPER_ALARM (A5) se
 documenta junto con su código en la Fase B.
 
+## 2026-11-28 — Fase B: comportamiento del distribuido (rama `fix/distribuido-criticos-metricas`)
+
+Decisiones del usuario D1 y D3 (opción recomendada). **B1:** columna `ruta_prioritaria` en `estados-evento.csv` (true en LAST_GASP y
+TAMPER_ALARM); `InterpretacionEvento.rutaPrioritaria()`; Ingestion la usa en lugar de comparar el texto de la prioridad (TAMPER_ALARM,
+de prioridad Alta, viajaba por `telemetria`). Pruebas nuevas: 3 en `comun` (71 en total) y 1 en Ingestion. **B2:** ADR 0018; métricas
+en Processing (`MetricasProcessing`, micrometer-core, log periódico), Ingestion (`ContadoresIngestion`) y COD (Actuator, solo
+administrador). **Hallazgo y corrección:** Ingestion registraba el id como visto antes de publicar en Kafka; si el broker fallaba, el
+reintento del emisor recibía `DUPLICATE` y el lote se perdía (contradice E2 y E6). Ahora `IdempotentReceiver.forget` libera los ids
+si la publicación falla. Pruebas de Ingestion: 10. No verificado en esta máquina (sin Docker): las pruebas del COD con
+Testcontainers, incluidas las dos de permisos de Actuator, y las del resto de Processing.

@@ -62,3 +62,8 @@ scripts de `scripts/sala/` las arman desde un `sala.env`; ver [docs/despliegue-s
    ./gradlew :arquitectura-distribuida:cod:bootRun
    ```
    Consola disponible en `http://localhost:8081/consola` (usuarios de desarrollo en `comun/.../usuarios.csv`, ej. `op01` / `op01-dev`, `admin` / `admin-dev`).
+
+## Métricas
+
+COD: `GET /actuator/metrics/cod.sse.clientes` (administrador). Processing e Ingestion escriben un resumen de sus contadores en el
+log cada `SMARTGRID_METRICAS_LOG_SEG` segundos (30 por defecto) y al apagar. Ver [ADR 0018](../../docs/adr/0018-metricas-distribuido.md).

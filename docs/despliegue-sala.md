@@ -93,6 +93,13 @@ estado completo cada vez, así que una instancia que se cae y vuelve se registra
 | Monolito | `curl -s http://IP_MONOLITO:8080/actuator/health` y `nc -vz IP_MONOLITO 10000` |
 | Extremo a extremo | `simulador.sh --objetivo=... --corrida=prueba -- --k=1 --duracion=60 --velocidad=10`: `aceptados = emitidos` y `sin confirmar = 0` |
 
+## Métricas
+- **COD:** `/actuator/metrics/cod.sse.clientes` (solo administrador, con sesión; `/actuator/health` es abierto).
+- **Processing:** el log (`DIR_LOGS/processing-*.log`) escribe cada 30 s (`SMARTGRID_METRICAS_LOG_SEG`) y al apagar
+  «Métricas Processing: lotes=… aceptados=… duplicados=… desconocidos=… lote_medio_ms=…».
+- **Ingestion:** el log escribe «Métricas Ingestion: aceptados=… duplicados=… rechazados=… desconocidos=… errores_broker=…».
+- Ver [ADR 0018](adr/0018-metricas-distribuido.md).
+
 ## Detener y reiniciar
 `scripts/sala/detener.sh ROL [--instancia N] [--kill]` (SIGTERM, o SIGKILL con `--kill`). Cada rol guarda su pid en
 `DIR_LOGS/<rol>.pid` y su log en `DIR_LOGS/<rol>-<fecha>.log` (con un enlace `<rol>.log`). La caída forzada de un nodo
