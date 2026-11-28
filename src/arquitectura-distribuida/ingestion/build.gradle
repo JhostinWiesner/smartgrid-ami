@@ -8,7 +8,7 @@ application {
 
 dependencies {
     implementation project(':comun')
-    implementation project(':arquitectura-distribuida:common-ice')
+    implementation project(':contratos-ice')
     implementation project(':arquitectura-distribuida:broker-config')
 
     implementation 'org.slf4j:slf4j-api:2.0.16'

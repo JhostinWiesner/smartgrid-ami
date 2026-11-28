@@ -17,3 +17,10 @@ salidas/
 
 # macOS
 .DS_Store
+
+# Configuración de la sala (IP de cada máquina; ver docs/despliegue-sala.md)
+scripts/sala/sala.env
+
+# Python
+__pycache__/
+*.pyc

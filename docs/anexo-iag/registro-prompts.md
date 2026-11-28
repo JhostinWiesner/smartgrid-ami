@@ -606,3 +606,54 @@ el simulador) y `c4ef74a` (workflow con `slice2java`). Pendiente: Analytics y Wo
 Se actualizan `docs/arquitectura.md`, `docs/contrato-datagrama.md` (correspondencia Ice), `docs/simulador.md` (transporte
 `ice`), ADR 0011 (aceptado; un broker en el laboratorio) y la tabla de estado de `AGENTS.md`; se retiran los `.DS_Store` y se
 ignoran.
+
+## 2026-11-27 — Preparación de la medición en las salas (Tarea 1: Ice en el monolito)
+
+Prompt de seis tareas (Ice en el monolito, COD con varias instancias, despliegue en salas, cliente de E3, métricas y
+orquestación). **Tarea 1:** los `.ice` pasaron a un módulo compartido `contratos-ice` (`src/contratos-ice`, antes `common-ice`
+y `arquitectura-distribuida/slice`); el monolito recibe por ZeroC Ice con un servant síncrono (`recepcion.ice`) que llama al
+mismo `RecepcionService` que HTTP; thread pool configurable; puerto 10000 en el compose. Pruebas nuevas: `RecepcionIceTest`
+(4: lote nuevo/duplicado/rechazado, lote mayor al máximo, reporte de campo y registro de emitidos igual por HTTP y por Ice) y
+`TelemetryIngestorIceTest` (3: correspondencia de excepciones). ADR 0009, 0016 y 0017 y documentación actualizados.
+En esta máquina no hay `slice2java` ni Docker nativo: se usó una imagen Docker con `zeroc-ice-compilers` 3.7.10 y la variable
+`SLICE2JAVA` (nueva en `contratos-ice/build.gradle`) apuntando a un script que la invoca.
+
+**Tarea 2 (COD con todas las instancias de TelemetryProcessing):** `CodIceClient` recibe una lista de proxies
+(`SMARTGRID_STATE_PUBLISHER_PROXIES`; el proxy único anterior sigue valiendo) y se vuelve a suscribir periódicamente a cada
+una; `CodNetworkState` aplica un cambio solo si es más nuevo (por `since`, con el desempate del ADR 0008). El Slice
+`ElementState` gana `causeId`, `causeKind` y `causeEmittedAt` (también sirven a la Tarea 4). Pruebas nuevas: 6 de orden
+(`CodNetworkStateOrdenTest`), 3 de suscripción con instancias de mentira (`CodSuscripcionVariasInstanciasTest`) y la de 2
+instancias reales con 8 particiones y 4 zonas, deteniendo una (`DosInstanciasProcessingConCodTest`).
+
+**Tarea 3 (despliegue en varias máquinas):** endpoints y proxies por variable de entorno (el compose del broker anuncia
+`KAFKA_ADVERTISED_HOST`; el COD acepta `SMARTGRID_COD_ICE_PUBLISHED_ENDPOINTS`; Ingestion lee el thread pool del entorno);
+`scripts/sala/` con un script por rol (broker-y-base, ingestion, processing, operative-storage, cod, monolito, simulador),
+`detener.sh`, `chequeo-previo.sh` (Java 17, reloj ≤ 10 ms, disco, puertos) y `sala.env.ejemplo`; `docs/despliegue-sala.md`.
+Prueba: `scripts/sala/pruebas/probar-lib.sh` (24 comprobaciones, también en el workflow; pasó en Git Bash y en Ubuntu/WSL) y
+arranque real de todos los roles en una máquina (broker/base, 2 Ingestion, 2 Processing, COD, monolito y simulador k=2 contra
+ambos: 14 382 y 14 400 aceptados, 0 pérdidas). Hallazgos corregidos: COD, Processing y OperativeStorage aplicaban conjuntos
+distintos de migraciones sobre la misma base (Flyway rechazaba al COD): ahora los tres aplican `catalogo`, `operacion` y
+`organizacion`; y `docker-proxy` acepta conexiones antes de que la app esté lista, así que los contenedores se esperan por su
+health.
+
+**Tarea 4 (cliente de medición de E3):** `ElementState` (Slice) y las vistas de estado de ambos backends llevan `causaId` y
+`causaEmitidoEn`; módulo nuevo `cliente-medicion` (30 operadores, SSE en el distribuido y polling con el intervalo de la consola
+en el monolito; CSV de recepciones y resumen con latencia y aciertos por zona) y `scripts/sala/cliente-e3.sh`. Pruebas nuevas:
+`CausaEnEstadoTest` (2, monolito), `MedicionTest` (3) y `ResumenTest` (5) del cliente. Verificado de extremo a extremo contra el
+distribuido (32 recepciones, p50 213 ms, 100 % de la zona, 0 en otras) y contra el monolito (32, p50 566 ms, 100 %, 0).
+
+**Tarea 5 (métricas y conciliación):** `scripts/metricas/`: `metricas-corrida.sh` (throughput por segundo de `persistido_en` sin
+los primeros 60 s, latencia p50/p95/p99 de `persistido_en − emitido_en`, conciliación de `registro-emitidos.csv` contra
+`operacion.lectura` y `operacion.evento` con aceptados, duplicados, rechazados, SIN_CONFIRMAR, faltantes y filas repetidas,
+y recuperación desde el evento FALLA), `escalones.sh` (carga de saturación y escalado), `muestrear-recursos.sh` (vmstat, docker
+stats y procesos por máquina) y `analizar.py`/`escalones.py`/`resumen-recursos.py` (solo biblioteca estándar). Verificado que el
+distribuido llena `persistido_en` igual que el monolito (ambos con el `DEFAULT clock_timestamp()` de la base; prueba
+`PersistidoEnTest`). Pruebas: `test_analisis.py` (17 casos, también en Ubuntu/WSL), `probar-conciliacion.sh` (20 comprobaciones
+con PostgreSQL 16.6 real y casos conocidos) y la corrida k=2 contra ambos backends (14 383 emitidos = 14 383 en la base,
+0 pérdidas). Ambos están en el workflow.
+
+**Tarea 6 (orquestación):** `docs/plan-experimental.md` (definición de P1–P6 dada por el usuario; enlazado en arquitectura.md §7) y
+`docs/pruebas-sala.md`; `scripts/pruebas/` con `corrida.sh`, `p1` a `p6`, `matar.sh`, `marcar-evento.sh` y `agregar.py`.
+Probado en una sola máquina con k pequeño: P1 contra el monolito (0 pérdidas) y P4 contra el distribuido con SIGKILL a una
+instancia de Processing (0 pérdidas, 38/38 críticos registrados una vez; el primer intento mostró que el drenado debía esperar
+el rebalanceo de Kafka). P2, P3, P5 y P6, el monolito en P4 y la ejecución con varias máquinas (ssh) no se probaron.

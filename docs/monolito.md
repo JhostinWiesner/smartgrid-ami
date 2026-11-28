@@ -47,7 +47,18 @@ catálogo (`data/` y `operadores.csv`) y los usuarios. Entre corridas de tiempo 
 `docker/postgres/reiniciar-operacion.sql` (también limpia la sospecha de fraude persistente).
 
 Pruebas (`./gradlew :monolito-base:test`): Testcontainers con PostgreSQL 16.6 por defecto (necesita Docker); incluyen una
-prueba de extremo a extremo con el simulador por HTTP.
+prueba de extremo a extremo con el simulador por HTTP y otra por Ice (`RecepcionIceTest`: lote nuevo, duplicado, rechazado,
+reporte de campo y `registro-emitidos.csv` igual por HTTP y por Ice con la misma semilla).
+
+## Recepción por ZeroC Ice
+Además del HTTP, el monolito escucha el `TelemetryIngestor` del Slice compartido (`src/contratos-ice/slice/Telemetry.ice`) en
+`tcp -h 0.0.0.0 -p 10000` (puerto 10000 expuesto en `docker/monolito/docker-compose.yml`). Es la forma de medirlo contra el
+distribuido con el mismo transporte: `--transporte=ice --ice-proxy='TelemetryIngestor:tcp -h <ip> -p 10000'`. El servant es
+síncrono (valida, clasifica, persiste y actualiza el estado antes de responder, sin colas) y usa el mismo `RecepcionService`
+que HTTP. Variables: `SMARTGRID_ICE_ENDPOINTS`, `SMARTGRID_ICE_POOL_SIZE` y `SMARTGRID_ICE_POOL_SIZE_MAX`
+(`Ice.ThreadPool.Server.Size/SizeMax`, por defecto 8 y 32: es la concurrencia de la línea base y debe anotarse con cada
+corrida) y `SMARTGRID_ICE_HABILITADO`. Correspondencia con el contrato: `InvalidRequestException` es rechazo permanente y
+`ServiceUnavailableException` (base sin respuesta o pool de conexiones agotado) es reintento.
 
 ## Precarga del año
 

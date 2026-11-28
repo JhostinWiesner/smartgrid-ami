@@ -1,8 +1,8 @@
 # Contrato del datagrama AMI
 
 Contrato lógico entre emisores (simulador, terminales de campo) y backends. **No depende del
-transporte**. Versión: `v1`. Transportes implementados: ZeroC Ice (`src/arquitectura-distribuida/slice/Telemetry.ice`,
-usado por el distribuido y por el simulador con `--transporte=ice`) y HTTP/JSON (monolito hoy, y pruebas). Dentro del
+transporte**. Versión: `v1`. Transportes implementados: ZeroC Ice (`src/contratos-ice/slice/Telemetry.ice`, usado por el
+distribuido, por el monolito y por el simulador con `--transporte=ice`) y HTTP/JSON (monolito, para pruebas y consola). Dentro del
 distribuido, Ingestion reenvía los datagramas a Kafka. La correspondencia Ice está al final.
 
 ## Convenciones

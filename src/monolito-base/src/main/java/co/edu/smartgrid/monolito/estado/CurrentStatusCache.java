@@ -32,13 +32,21 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class CurrentStatusCache {
 
-    /** Estado efectivo de un transformador o circuito y desde cuándo (instante del dato que lo cambió). */
-    public record Elemento(EstadoOperativo estado, Instant desde) { }
+    /**
+     * Estado efectivo de un transformador o circuito y desde cuándo (instante del dato que lo cambió), con el id y el
+     * {@code emitidoEn} del datagrama o reporte de campo que lo causó (nulos si el estado viene de la base al arrancar).
+     * Sirven para medir la latencia de notificación (E3).
+     */
+    public record Elemento(EstadoOperativo estado, Instant desde, String causaId, Instant causaEmitidoEn) {
+        public Elemento(EstadoOperativo estado, Instant desde) {
+            this(estado, desde, null, null);
+        }
+    }
 
     /** Efecto de nuevos estados de dispositivos de un transformador, calculado sin modificar la caché. */
     public record CalculoTransformador(String transformadorId, Map<String, EstadoDispositivo> dispositivos,
                                        Map<EstadoOperativo, Integer> conteo, EstadoOperativo anterior,
-                                       EstadoOperativo nuevo, Instant desde) {
+                                       EstadoOperativo nuevo, Instant desde, String causaId, Instant causaEmitidoEn) {
         public boolean cambia() {
             return anterior != nuevo;
         }
@@ -46,7 +54,7 @@ public class CurrentStatusCache {
 
     /** Efecto de un cambio de estado de un transformador sobre su circuito. */
     public record CalculoCircuito(String circuitoId, Map<EstadoOperativo, Integer> conteo, EstadoOperativo anterior,
-                                  EstadoOperativo nuevo, Instant desde) {
+                                  EstadoOperativo nuevo, Instant desde, String causaId, Instant causaEmitidoEn) {
         public boolean cambia() {
             return anterior != nuevo;
         }
@@ -94,9 +102,11 @@ public class CurrentStatusCache {
      *
      * @param nuevos estado resultante de cada dispositivo tocado (incluidos los que no cambiaron de estado efectivo)
      * @param desde  instante del dato que provoca el cambio
+     * @param causaId id del datagrama o reporte que provoca el cambio (nulo si no hay transición)
+     * @param causaEmitidoEn su {@code emitidoEn}
      */
     public CalculoTransformador calcularTransformador(String transformadorId, Map<String, EstadoDispositivo> nuevos,
-                                                     Instant desde) {
+                                                     Instant desde, String causaId, Instant causaEmitidoEn) {
         Map<EstadoOperativo, Integer> conteo = copiar(conteoTransformador.get(transformadorId));
         nuevos.forEach((id, nuevo) -> {
             EstadoOperativo antes = estadoDispositivo(id);
@@ -107,7 +117,8 @@ public class CurrentStatusCache {
             }
         });
         return new CalculoTransformador(transformadorId, Map.copyOf(nuevos), Collections.unmodifiableMap(conteo),
-                transformador(transformadorId).estado(), reglas.masSevero(conteo.keySet()), desde);
+                transformador(transformadorId).estado(), reglas.masSevero(conteo.keySet()), desde, causaId,
+                causaEmitidoEn);
     }
 
     /**
@@ -118,13 +129,14 @@ public class CurrentStatusCache {
      *               aún no aplicado a la caché; nulo si es el primero
      */
     public CalculoCircuito calcularCircuito(String circuitoId, EstadoOperativo transformadorAntes,
-                                           EstadoOperativo transformadorDespues, Instant desde, CalculoCircuito previo) {
+                                           EstadoOperativo transformadorDespues, Instant desde, String causaId,
+                                           Instant causaEmitidoEn, CalculoCircuito previo) {
         Map<EstadoOperativo, Integer> conteo = copiar(previo != null ? previo.conteo() : conteoCircuito.get(circuitoId));
         restar(conteo, transformadorAntes);
         sumar(conteo, transformadorDespues);
         EstadoOperativo anterior = previo != null ? previo.nuevo() : circuito(circuitoId).estado();
         return new CalculoCircuito(circuitoId, Collections.unmodifiableMap(conteo), anterior,
-                reglas.masSevero(conteo.keySet()), desde);
+                reglas.masSevero(conteo.keySet()), desde, causaId, causaEmitidoEn);
     }
 
     /** Instala los resultados ya persistidos. Se llama después del commit. */
@@ -132,12 +144,12 @@ public class CurrentStatusCache {
         dispositivos.putAll(t.dispositivos());
         conteoTransformador.put(t.transformadorId(), t.conteo());
         if (t.cambia()) {
-            transformadores.put(t.transformadorId(), new Elemento(t.nuevo(), t.desde()));
+            transformadores.put(t.transformadorId(), new Elemento(t.nuevo(), t.desde(), t.causaId(), t.causaEmitidoEn()));
         }
         if (c != null) {
             conteoCircuito.put(c.circuitoId(), c.conteo());
             if (c.cambia()) {
-                circuitos.put(c.circuitoId(), new Elemento(c.nuevo(), c.desde()));
+                circuitos.put(c.circuitoId(), new Elemento(c.nuevo(), c.desde(), c.causaId(), c.causaEmitidoEn()));
             }
         }
     }

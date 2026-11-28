@@ -25,5 +25,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y zeroc-ice-compilers
           slice2java --version
+      - name: Pruebas de los scripts de sala
+        run: bash scripts/sala/pruebas/probar-lib.sh
+      - name: Pruebas de los scripts de métricas
+        run: |
+          python3 scripts/metricas/pruebas/test_analisis.py
+          bash scripts/metricas/pruebas/probar-conciliacion.sh
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build

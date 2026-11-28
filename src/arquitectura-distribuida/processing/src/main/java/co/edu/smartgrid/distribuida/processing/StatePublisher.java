@@ -99,14 +99,14 @@ public class StatePublisher implements smartgrid.observer.StatePublisher {
             NetworkStateCache.Elemento e = cache.transformador(t.id());
             if (e.desde() != null || !"NORMAL".equals(e.estado().name())) {
                 list.add(new ElementState(NetworkStateCache.TRANSFORMADOR, t.id(), e.estado().name(),
-                        e.desde() != null ? e.desde().toString() : ""));
+                        e.desde() != null ? e.desde().toString() : "", "", "", ""));
             }
         }
         for (Circuito c : topologia.circuitos()) {
             NetworkStateCache.Elemento e = cache.circuito(c.id());
             if (e.desde() != null || !"NORMAL".equals(e.estado().name())) {
                 list.add(new ElementState(NetworkStateCache.CIRCUITO, c.id(), e.estado().name(),
-                        e.desde() != null ? e.desde().toString() : ""));
+                        e.desde() != null ? e.desde().toString() : "", "", "", ""));
             }
         }
         return list.toArray(new ElementState[0]);

@@ -35,6 +35,13 @@ management:
         include: health,metrics,info
 
 smartgrid:
+  # Recepción por ZeroC Ice (mismo contrato y Slice que el distribuido); HTTP sigue activo para las pruebas
+  ice:
+    habilitado: ${SMARTGRID_ICE_HABILITADO:true}
+    endpoints: ${SMARTGRID_ICE_ENDPOINTS:tcp -h 0.0.0.0 -p 10000}
+    # Ice.ThreadPool.Server.Size / SizeMax: la concurrencia de la línea base (un hilo por llamada en curso)
+    pool-size: ${SMARTGRID_ICE_POOL_SIZE:8}
+    pool-size-max: ${SMARTGRID_ICE_POOL_SIZE_MAX:32}
   # directorio con los CSV de topología (data/)
   data-dir: ${SMARTGRID_DATA_DIR:data}
   consola:

@@ -46,11 +46,11 @@ public class EstadoService {
                 Transformador t = topologia.transformador(tid);
                 CurrentStatusCache.Elemento e = cache.transformador(tid);
                 transformadores.add(new VistaEstado.Transformador(t.id(), t.barrio(), t.capacidadKva().doubleValue(),
-                        t.latitud(), t.longitud(), e.estado().name(), e.desde()));
+                        t.latitud(), t.longitud(), e.estado().name(), e.desde(), e.causaId(), e.causaEmitidoEn()));
             }
             CurrentStatusCache.Elemento ec = cache.circuito(id);
             circuitos.add(new VistaEstado.Circuito(c.id(), c.nombre(), c.zona(), ec.estado().name(), ec.desde(),
-                    transformadores));
+                    transformadores, ec.causaId(), ec.causaEmitidoEn()));
         }
         return new VistaEstado(Instant.now(), alcance, usuario, circuitos);
     }

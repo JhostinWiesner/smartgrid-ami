@@ -19,7 +19,9 @@ public class MonitoringObserverI implements MonitoringObserver {
 
     @Override
     public void notifyStateChange(StateUpdate update, Current current) {
-        state.applyUpdate(update);
-        sseManager.notifyCircuitChanged(update.circuitId);
+        // una notificación repetida o más vieja (otra instancia de TelemetryProcessing tras un rebalanceo) no cambia nada
+        if (state.applyUpdate(update)) {
+            sseManager.notifyCircuitChanged(update.circuitId);
+        }
     }
 }

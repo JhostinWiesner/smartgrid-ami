@@ -1,0 +1,109 @@
+# Despliegue en las salas
+
+Cómo correr el monolito y la arquitectura distribuida en varias máquinas (Ubuntu 24.04, Java 17, Gradle, Docker) para las
+mediciones de [arquitectura.md](arquitectura.md) §2 y §7. El repositorio se clona en cada máquina y **todas usan el mismo
+`scripts/sala/sala.env`**. Los scripts están en `scripts/sala/` (bash).
+
+## Requisitos por máquina
+- JDK 17 (no 21: compatibilidad con ZeroC Ice), Git, Gradle wrapper del repositorio (`./gradlew`).
+- **`slice2java` 3.7.10** (compilador de Slice de ZeroC): el build de `:contratos-ice` lo llama. En Ubuntu 24.04:
+  `wget https://download.zeroc.com/ice/3.7/ubuntu24.04/ice-repo-3.7_1.0.0_all.deb && sudo dpkg -i ice-repo-3.7_1.0.0_all.deb &&
+  sudo apt update && sudo apt install zeroc-ice-compilers`. Si queda en otra ruta: `export SLICE2JAVA=/ruta/slice2java`.
+- Docker (broker/base y monolito) y `chrony` (reloj; ver más abajo). Si la sala no tiene internet, descargue antes las
+  dependencias de Gradle y las imágenes (`apache/kafka:3.7.1`, `postgres:16.6`, `eclipse-temurin:17.0.13_11-jre`) y use
+  `GRADLE_ARGS="--offline"` en `sala.env`.
+- Los **logs y las salidas** se escriben en un disco local (`DIR_LOGS`, `DIR_SALIDAS`), nunca en la carpeta compartida del
+  dataset: los scripts se niegan a arrancar si esos directorios están debajo de `CARPETA_DATASET`.
+
+## Qué corre en cada máquina
+
+| Máquina | Rol | Script | Qué arranca | Puertos |
+|---|---|---|---|---|
+| `IP_BROKER` | Broker y base | `broker-y-base.sh` | Kafka 3.7.1 (KRaft, un broker, replicación 1) y PostgreSQL 16.6 del distribuido (Docker) | 9092 (Kafka), 5434 (PostgreSQL) |
+| `INGESTION` (2 o más) | Ingestion | `ingestion.sh` | `TelemetryIngestor` Ice → validación → Kafka | 10000 (Ice) |
+| `PROCESSING` (2 o más) | TelemetryProcessing | `processing.sh` | Consume Kafka (grupo compartido), persiste, `StatePublisher` Ice | 10001 (Ice) |
+| `IP_OPERATIVE_STORAGE` | OperativeStorage | `operative-storage.sh` | `PersistenceService` Ice (solo con `PROCESSING_PERSISTENCE_MODE=ice`) | 10003 (Ice) |
+| `IP_COD` | COD | `cod.sh` | Consola (SSE), `MonitoringObserver` Ice, usuarios; se suscribe a **todas** las instancias de Processing | 8081 (HTTP), 10002 (Ice) |
+| `IP_MONOLITO` | Monolito | `monolito.sh` | Aplicación y su PostgreSQL (Docker Compose) | 10000 (Ice), 8080 (HTTP), 5433 (PostgreSQL) |
+| `IP_SIMULADOR` | Simulador | `simulador.sh` | Genera la carga contra el monolito o el distribuido | — |
+
+El **monolito** y el **distribuido** no corren a la vez en la misma medición: se mide uno y luego el otro, con el mismo
+simulador y la misma semilla. Cada instancia de Ingestion y de Processing tiene su propio endpoint (`ip:puerto` en
+`sala.env`); si dos comparten máquina, se les da puertos distintos y se arrancan con `--instancia N`.
+
+## `sala.env`
+Copie `scripts/sala/sala.env.ejemplo` a `scripts/sala/sala.env` (no se versiona) y complete las IP de cada máquina, las
+listas `INGESTION` y `PROCESSING` y la configuración que se anota con cada corrida: `ICE_POOL_SIZE` / `ICE_POOL_SIZE_MAX`
+(`Ice.ThreadPool.Server.Size/SizeMax` de Ingestion y del monolito), `PROCESSING_CONCURRENCY`, `PROCESSING_PERSISTENCE_MODE`
+y `DB_POOL`. Todo endpoint y proxy llega a las aplicaciones por variable de entorno, que los scripts arman desde este
+archivo; nada queda fijo en `localhost`:
+
+| Variable | Quién la lee | Qué es |
+|---|---|---|
+| `SMARTGRID_KAFKA_BOOTSTRAP` | Ingestion, Processing | `ip:9092` del broker |
+| `KAFKA_ADVERTISED_HOST` | docker compose del broker | IP que anuncia Kafka a los demás nodos (`KAFKA_ADVERTISED_LISTENERS`) |
+| `SMARTGRID_DB_URL` (`_USER`, `_PASSWORD`, `_POOL`) | Processing, OperativeStorage, COD, monolito | URL JDBC de la base |
+| `SMARTGRID_INGESTION_ENDPOINTS` | Ingestion | `tcp -h 0.0.0.0 -p <puerto>` |
+| `SMARTGRID_PROCESSING_ICE_ENDPOINTS` | Processing | endpoint Ice propio de cada instancia |
+| `SMARTGRID_OPERATIVE_STORAGE_PROXY`, `SMARTGRID_PERSISTENCE_MODE` | Processing | proxy del `PersistenceService` y modo `jdbc`/`ice` |
+| `SMARTGRID_OPERATIVE_STORAGE_ICE_ENDPOINTS` | OperativeStorage | endpoint Ice |
+| `SMARTGRID_STATE_PUBLISHER_PROXIES` | COD | lista (separada por comas) de `StatePublisher` de cada Processing |
+| `SMARTGRID_COD_ICE_ENDPOINTS`, `SMARTGRID_COD_ICE_PUBLISHED_ENDPOINTS` | COD | endpoint Ice del observer y el que anuncia (con la IP del COD) |
+| `SMARTGRID_ICE_ENDPOINTS`, `SMARTGRID_ICE_POOL_SIZE`, `_SIZE_MAX` | monolito | endpoint Ice y thread pool |
+| `SMARTGRID_ICE_POOL_SIZE`, `_SIZE_MAX` | Ingestion | thread pool (`Ice.ThreadPool.Server`) |
+
+## Chequeo previo
+Cada script de rol lo corre antes de arrancar (`scripts/sala/chequeo-previo.sh` lo hace solo). Aborta si:
+1. **Java** no es 17.
+2. **El reloj** no está sincronizado o se desvía más de `LIMITE_DESFASE_MS` (10 ms) respecto del NTP (`chronyc tracking`, o
+   `timedatectl timesync-status`). Las latencias cruzan máquinas (el simulador marca `emitidoEn` y la base marca
+   `persistido_en`), así que el desfase se suma al resultado. Instale `chrony` y espere a que sincronice
+   (`chronyc tracking`). Con todas las IP locales (prueba en una sola máquina) no se exige.
+3. **El disco** de `DIR_LOGS`, `DIR_SALIDAS` o el repositorio tiene menos de `MIN_DISCO_GB` libres.
+4. **Un puerto** que el rol va a abrir ya está en uso.
+
+Además cada rol **valida que sus dependencias respondan** (Kafka, PostgreSQL, OperativeStorage) antes de arrancar y espera a
+que su propio puerto responda después. Con contenedores se espera el health de Docker o de la aplicación (`/actuator/health`
+del monolito), porque `docker-proxy` acepta conexiones en el puerto publicado antes de que la aplicación esté lista.
+
+## Orden de arranque
+1. **Todas las máquinas:** `git clone`, `cp scripts/sala/sala.env.ejemplo scripts/sala/sala.env` y ajustar,
+   `scripts/sala/pruebas/probar-lib.sh` (prueba de los scripts) y `scripts/sala/chequeo-previo.sh`.
+2. **Distribuido:**
+   1. `broker-y-base.sh` (broker y base).
+   2. `operative-storage.sh` (solo con modo `ice`).
+   3. `processing.sh` en cada máquina de `PROCESSING`.
+   4. `ingestion.sh` en cada máquina de `INGESTION`.
+   5. `cod.sh`.
+   6. `simulador.sh --objetivo=distribuido ...` en la máquina del simulador.
+3. **Monolito:** `monolito.sh` y `simulador.sh --objetivo=monolito ...`.
+
+El COD puede arrancar antes que Processing: reintenta la suscripción cada 5 s (`SMARTGRID_SUBSCRIBE_RETRY_MS`) y vuelve a pedir el
+estado completo cada vez, así que una instancia que se cae y vuelve se registra sola.
+
+## Cómo verificar cada nodo
+| Nodo | Verificación |
+|---|---|
+| Broker | `docker compose -f docker/distribuido/docker-compose.yml exec kafka sh -c "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"` muestra `telemetria`, `eventos-criticos` y `reportes-campo`; `nc -vz IP_BROKER 9092` desde otra máquina |
+| PostgreSQL | `docker compose ... exec db pg_isready -U smartgrid`; desde otra máquina `nc -vz IP_BD 5434` |
+| Ingestion | `nc -vz IP 10000`; el log (`DIR_LOGS/ingestion-<puerto>.log`) dice «Nodo Ingestion iniciado … (thread pool 8..32)» |
+| Processing | `nc -vz IP 10001`; el log muestra las particiones asignadas (`partitions assigned`); con dos instancias se reparten las 24 |
+| OperativeStorage | `nc -vz IP 10003` |
+| COD | `curl -s -o /dev/null -w '%{http_code}' http://IP_COD:8081/login` da 200; el log dice «COD [cod-1] suscrito a StatePublisher [...]» una vez por instancia de Processing |
+| Monolito | `curl -s http://IP_MONOLITO:8080/actuator/health` y `nc -vz IP_MONOLITO 10000` |
+| Extremo a extremo | `simulador.sh --objetivo=... --corrida=prueba -- --k=1 --duracion=60 --velocidad=10`: `aceptados = emitidos` y `sin confirmar = 0` |
+
+## Detener y reiniciar
+`scripts/sala/detener.sh ROL [--instancia N] [--kill]` (SIGTERM, o SIGKILL con `--kill`). Cada rol guarda su pid en
+`DIR_LOGS/<rol>.pid` y su log en `DIR_LOGS/<rol>-<fecha>.log` (con un enlace `<rol>.log`). La caída forzada de un nodo
+durante una prueba se hace con `scripts/pruebas/matar.sh` (ver [pruebas-sala.md](pruebas-sala.md)).
+
+## Cosas que conviene saber
+- **Una sola base para el distribuido:** Processing, OperativeStorage y COD comparten PostgreSQL y aplican el mismo conjunto
+  de migraciones (`catalogo`, `operacion` y `organizacion`). Si una base ya existía con otro conjunto, se recrea
+  (`docker compose -f docker/distribuido/docker-compose.yml down -v`).
+- **Estado en memoria de Processing:** cada instancia mantiene su caché del estado y la carga al arrancar. Tras un rebalanceo,
+  una instancia que recibe un transformador que antes atendía otra usa su caché (que puede estar atrasada) para el estado del
+  circuito; el estado del circuito es eventual (arquitectura.md §6).
+- **Datos entre corridas:** `docker/postgres/reiniciar-operacion.sql` limpia los datos de tiempo real; los scripts de
+  `scripts/pruebas/` lo hacen solos. Reinicie también la caché del estado (reinicie Processing o el monolito).

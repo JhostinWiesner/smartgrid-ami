@@ -85,7 +85,7 @@ distinguibles, asociados a transformadores existentes y aceptados por la ingesta
 ./gradlew :simulador-ami:run --args="--transporte=ice --ice-proxy='TelemetryIngestor:tcp -h <ip-ingestion> -p 10000' --k=50 --velocidad=1 --intervalo=30 --duracion=600 --semilla=42 --corrida=dist-k50-r1 --salida=salidas/dist-k50-r1"
 ```
 Cada corrida usa su propia `--salida` (outbox y registro de emitidos separados). Ambas implementaciones se miden por Ice
-(⚠ la recepción Ice del monolito está pendiente). Con varias instancias de Ingestion, el proxy admite varios endpoints
+(el monolito escucha en el puerto 10000; ver [monolito.md](monolito.md)). Con varias instancias de Ingestion, el proxy admite varios endpoints
 (`TelemetryIngestor:tcp -h A -p 10000:tcp -h B -p 10000`) y Ice cambia de endpoint si uno falla.
 
 ## Uso

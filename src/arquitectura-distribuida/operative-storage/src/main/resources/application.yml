@@ -9,9 +9,12 @@ spring:
       maximum-pool-size: ${SMARTGRID_DB_POOL:20}
       connection-init-sql: SET TIME ZONE 'UTC'
   flyway:
+    # Processing, OperativeStorage y COD comparten la base del distribuido: los tres aplican el MISMO conjunto de
+    # migraciones (si cada uno aplicara uno distinto, Flyway rechazaría las ya aplicadas por otro)
     locations: >-
       classpath:db/migration/catalogo,
-      classpath:db/migration/operacion
+      classpath:db/migration/operacion,
+      classpath:db/migration/organizacion
 
 smartgrid:
   operative-storage:

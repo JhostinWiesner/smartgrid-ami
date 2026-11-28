@@ -11,13 +11,20 @@
 Desde la raíz del repositorio:
 
 ```bash
-./gradlew :arquitectura-distribuida:common-ice:build \
+./gradlew :contratos-ice:build \
           :arquitectura-distribuida:broker-config:build \
           :arquitectura-distribuida:ingestion:test \
           :arquitectura-distribuida:processing:test \
           :arquitectura-distribuida:cod:test \
           :arquitectura-distribuida:operative-storage:test
 ```
+
+## Varias máquinas (salas)
+
+Con varias máquinas todo endpoint y proxy se configura por variable de entorno (`SMARTGRID_KAFKA_BOOTSTRAP`,
+`KAFKA_ADVERTISED_HOST`, `SMARTGRID_DB_URL`, `SMARTGRID_INGESTION_ENDPOINTS`, `SMARTGRID_PROCESSING_ICE_ENDPOINTS`,
+`SMARTGRID_OPERATIVE_STORAGE_PROXY`, `SMARTGRID_STATE_PUBLISHER_PROXIES`, `SMARTGRID_COD_ICE_PUBLISHED_ENDPOINTS`, ...). Los
+scripts de `scripts/sala/` las arman desde un `sala.env`; ver [docs/despliegue-sala.md](../../docs/despliegue-sala.md).
 
 ## Ejecución local paso a paso
 

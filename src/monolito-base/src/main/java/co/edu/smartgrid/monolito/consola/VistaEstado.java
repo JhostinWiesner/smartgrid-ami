@@ -11,9 +11,14 @@ import java.util.List;
  */
 public record VistaEstado(Instant generadoEn, String alcance, String usuario, List<Circuito> circuitos) {
 
+    /**
+     * {@code causaId} y {@code causaEmitidoEn}: id y {@code emitidoEn} del datagrama (o reporte de campo) que causó el
+     * estado vigente; nulos si no se conocen (p. ej. el estado se cargó de la base al arrancar). Sirven para medir la
+     * latencia de notificación (E3).
+     */
     public record Circuito(String id, String nombre, String zona, String estado, Instant desde,
-                           List<Transformador> transformadores) { }
+                           List<Transformador> transformadores, String causaId, Instant causaEmitidoEn) { }
 
     public record Transformador(String id, String barrio, double capacidadKva, double latitud, double longitud,
-                                String estado, Instant desde) { }
+                                String estado, Instant desde, String causaId, Instant causaEmitidoEn) { }
 }

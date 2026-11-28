@@ -20,7 +20,7 @@ services:
       POSTGRES_USER: smartgrid
       POSTGRES_PASSWORD: smartgrid
     ports:
-      - "5433:5432"
+      - "${PUERTO_BD_MONOLITO:-5433}:5432"
     shm_size: 1gb
     volumes:
       - monolito-datos:/var/lib/postgresql/data            # volumen con nombre
@@ -43,8 +43,13 @@ services:
       SMARTGRID_DB_USER: smartgrid
       SMARTGRID_DB_PASSWORD: smartgrid
       SMARTGRID_DATA_DIR: /app/data
+      # Recepción por ZeroC Ice (misma condición de transporte que el distribuido); thread pool configurable
+      SMARTGRID_ICE_ENDPOINTS: tcp -h 0.0.0.0 -p 10000
+      SMARTGRID_ICE_POOL_SIZE: ${SMARTGRID_ICE_POOL_SIZE:-8}
+      SMARTGRID_ICE_POOL_SIZE_MAX: ${SMARTGRID_ICE_POOL_SIZE_MAX:-32}
     ports:
-      - "8080:8080"
+      - "${PUERTO_HTTP_MONOLITO:-8080}:8080"       # consola y HTTP (pruebas)
+      - "${PUERTO_ICE_MONOLITO:-10000}:10000"     # ZeroC Ice: TelemetryIngestor
     volumes:
       - ../../data:/app/data:ro
 

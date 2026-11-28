@@ -2,10 +2,12 @@ plugins {
     id 'java-library'
 }
 
-def sliceDir = file("${projectDir}/../slice")
+def sliceDir = file("${projectDir}/slice")
 def generatedSliceDir = layout.buildDirectory.dir("generated/slice/java")
 
-def slice2javaBin = ['/usr/local/bin/slice2java', '/opt/homebrew/bin/slice2java', '/usr/bin/slice2java']
+// Contratos Slice compartidos (una sola fuente): de aquí generan código el simulador, el monolito y el distribuido.
+// Compilador: variable SLICE2JAVA, o el primero que exista de los siguientes, o 'slice2java' del PATH.
+def slice2javaBin = System.getenv('SLICE2JAVA') ?: ['/usr/local/bin/slice2java', '/opt/homebrew/bin/slice2java', '/usr/bin/slice2java']
         .find { file(it).exists() } ?: 'slice2java'
 
 tasks.register('compileSlice', Exec) {

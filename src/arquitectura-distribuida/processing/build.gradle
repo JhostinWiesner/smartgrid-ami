@@ -6,7 +6,7 @@ dependencies {
     implementation platform('org.springframework.boot:spring-boot-dependencies:3.5.16')
 
     implementation project(':comun')
-    implementation project(':arquitectura-distribuida:common-ice')
+    implementation project(':contratos-ice')
     implementation project(':arquitectura-distribuida:broker-config')
 
     implementation 'org.springframework.boot:spring-boot-starter'
@@ -17,6 +17,7 @@ dependencies {
     implementation 'org.postgresql:postgresql'
 
     testImplementation project(':arquitectura-distribuida:ingestion')
+    testImplementation project(':arquitectura-distribuida:cod')   // CodIceClient y CodNetworkState (prueba de varias instancias)
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.kafka:spring-kafka-test'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'

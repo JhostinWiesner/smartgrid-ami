@@ -26,6 +26,9 @@ public class IngestionApp {
         String iceEndpoints = envOrProp("SMARTGRID_INGESTION_ENDPOINTS", "smartgrid.ingestion.endpoints",
                 "tcp -h 0.0.0.0 -p 10000");
 
+        String poolSize = envOrProp("SMARTGRID_ICE_POOL_SIZE", "smartgrid.ice.pool-size", "8");
+        String poolSizeMax = envOrProp("SMARTGRID_ICE_POOL_SIZE_MAX", "smartgrid.ice.pool-size-max", "32");
+
         Topologia topologia = Topologia.cargar(Path.of(dataDir));
         CatalogoEventosCampo catalogo = CatalogoEventosCampo.porDefecto();
         ReglasEstado reglas = ReglasEstado.porDefecto();
@@ -36,15 +39,16 @@ public class IngestionApp {
         try (EventProducer producer = new KafkaEventProducer(kafkaBootstrap);
              Communicator communicator = IceHelper.initialize(Map.of(
                      "IngestionAdapter.Endpoints", iceEndpoints,
-                     "Ice.ThreadPool.Server.Size", "8",
-                     "Ice.ThreadPool.Server.SizeMax", "32"
+                     "Ice.ThreadPool.Server.Size", poolSize,
+                     "Ice.ThreadPool.Server.SizeMax", poolSizeMax
              ))) {
             IceHelper.registerShutdownHook(communicator);
             IngestionProxy proxy = new IngestionProxy(validator, idempotent, producer, reglas);
             ObjectAdapter adapter = communicator.createObjectAdapter("IngestionAdapter");
             adapter.add(new TelemetryIngestorI(proxy), Util.stringToIdentity("TelemetryIngestor"));
             adapter.activate();
-            LOG.info("Nodo Ingestion iniciado en [{}] -> Kafka [{}]", iceEndpoints, kafkaBootstrap);
+            LOG.info("Nodo Ingestion iniciado en [{}] (thread pool {}..{}) -> Kafka [{}]", iceEndpoints, poolSize,
+                    poolSizeMax, kafkaBootstrap);
             communicator.waitForShutdown();
         }
     }

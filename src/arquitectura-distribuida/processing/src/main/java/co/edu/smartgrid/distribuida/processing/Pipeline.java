@@ -42,7 +42,8 @@ import java.util.stream.Collectors;
 @Service
 public class Pipeline {
 
-    private record Transicion(UUID causaId, Instant ts) { }
+    /** Transición que causó un cambio: id, instante de la medición, emisión y tipo (DATAGRAM o FIELD_REPORT). */
+    private record Transicion(UUID causaId, Instant ts, Instant emitidoEn, String tipo) { }
 
     private final PersistenceAPI persistence;
     private final ReglasEstado reglas;
@@ -137,7 +138,7 @@ public class Pipeline {
                     if (antes != despues) {
                         cambios.add(new FilaCambio(NetworkStateCache.DISPOSITIVO, dispositivoId,
                                 antes.name(), despues.name(), dg.id(), dg.timestamp()));
-                        transiciones.add(new Transicion(dg.id(), dg.timestamp()));
+                        transiciones.add(new Transicion(dg.id(), dg.timestamp(), dg.emitidoEn(), "DATAGRAM"));
                     }
                 }
                 nuevosEstados.put(dispositivoId, actual);
@@ -187,7 +188,7 @@ public class Pipeline {
         if (antes != despues) {
             cambios.add(new FilaCambio(NetworkStateCache.DISPOSITIVO, objetivo, antes.name(),
                     despues.name(), reporte.id(), reporte.ocurridoEn()));
-            transicion = new Transicion(reporte.id(), reporte.ocurridoEn());
+            transicion = new Transicion(reporte.id(), reporte.ocurridoEn(), reporte.emitidoEn(), "FIELD_REPORT");
         }
         appendDeviceStateIfChanged(estados, objetivo, original, actual, reporte.ocurridoEn());
         propagateTransformerAndCircuit(transformadorId, Map.of(objetivo, actual), transicion,
@@ -226,7 +227,8 @@ public class Pipeline {
             cambios.add(new FilaCambio(NetworkStateCache.TRANSFORMADOR, transformadorId,
                     calculoT.anterior().name(), calculoT.nuevo().name(), ultima.causaId(), desde));
             changedElements.add(new ElementState(NetworkStateCache.TRANSFORMADOR, transformadorId,
-                    calculoT.nuevo().name(), desde.toString()));
+                    calculoT.nuevo().name(), desde.toString(), ultima.causaId().toString(), ultima.tipo(),
+                    ultima.emitidoEn().toString()));
 
             if (calculoC.cambia()) {
                 estados.add(new FilaEstado(NetworkStateCache.CIRCUITO, circuitoId,
@@ -234,7 +236,8 @@ public class Pipeline {
                 cambios.add(new FilaCambio(NetworkStateCache.CIRCUITO, circuitoId,
                         calculoC.anterior().name(), calculoC.nuevo().name(), ultima.causaId(), desde));
                 changedElements.add(new ElementState(NetworkStateCache.CIRCUITO, circuitoId,
-                        calculoC.nuevo().name(), desde.toString()));
+                        calculoC.nuevo().name(), desde.toString(), ultima.causaId().toString(), ultima.tipo(),
+                        ultima.emitidoEn().toString()));
             }
         }
         final var cT = calculoT;

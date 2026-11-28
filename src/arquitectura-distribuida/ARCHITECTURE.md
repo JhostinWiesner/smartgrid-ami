@@ -6,14 +6,14 @@ Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) bas
 
 | Módulo Gradle | Nodo del diagrama | Entorno | Responsabilidad |
 |---|---|---|---|
-| `common-ice` | Contratos Slice | Java 17 + Ice | Compila `slice/*.ice` con `slice2java` y provee `IceHelper` |
+| `contratos-ice` (módulo compartido, `src/contratos-ice`) | Contratos Slice | Java 17 + Ice | Compila `slice/*.ice` con `slice2java` y provee `IceHelper`; lo usan también el simulador y el monolito |
 | `broker-config` | `MessageBroker` | Java 17 + Kafka | Constantes de tópicos (`KafkaTopics`), DTOs (`KafkaEvents`) y `kafka/topics.sh` |
 | `ingestion` | `Ingestion` | JVM-17 puro + Ice | `TelemetryIngestorI`, `IngestionProxy`, `DatagramBatchValidator`, `IdempotentReceiver`, `KafkaEventProducer` |
 | `processing` | `TelemetryProcessing` | Spring Boot + Ice + Kafka | `TelemetryEventProcessor`, `Pipeline` (6 etapas), `PersistenceAPI` (JDBC/Ice), `NetworkStateCache`, `StatePublisher` |
 | `cod` | `COD` | Spring Boot + Tomcat + Ice | `MonitoringObserverI`, `SseEmitterManager` (SSE), `ConsoleController`, `EstadoController`, `UsersManagement` (`OrganizationDB`) |
 | `operative-storage` | `OperativeStorage` | Spring Boot + Ice + PostgreSQL | `PersistenceServiceI` expone `PersistenceAPI` como servant Ice sobre `catalogo` y `operacion` |
 
-## 2. Contratos Slice (`src/arquitectura-distribuida/slice/`)
+## 2. Contratos Slice (`src/contratos-ice/slice/`)
 
 - `Telemetry.ice`: `TelemetryIngestor.submitDatagramBatch` y `submitFieldReport` (síncronos).
 - `StateObserver.ice`: `StatePublisher.subscribe` / `unsubscribe` (síncrono) y `MonitoringObserver.notifyStateChange` (asíncrono AMI).

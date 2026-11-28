@@ -6,7 +6,7 @@ dependencies {
     implementation platform('org.springframework.boot:spring-boot-dependencies:3.5.16')
 
     implementation project(':comun')
-    implementation project(':arquitectura-distribuida:common-ice')
+    implementation project(':contratos-ice')
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'

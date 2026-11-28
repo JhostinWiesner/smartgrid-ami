@@ -21,7 +21,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class CodNetworkState {
 
-    public record Elemento(EstadoOperativo estado, Instant desde) { }
+    /** Tipo de causa de un cambio: un datagrama o un reporte de campo (este gana el empate por instante, ADR 0008). */
+    public static final String CAUSA_REPORTE = "FIELD_REPORT";
+
+    public record Elemento(EstadoOperativo estado, Instant desde, String causaId, String causaTipo,
+                           Instant causaEmitidoEn) {
+        public Elemento(EstadoOperativo estado, Instant desde) {
+            this(estado, desde, null, null, null);
+        }
+    }
 
     private final Topologia topologia;
     private final Map<String, Elemento> transformadores = new ConcurrentHashMap<>();
@@ -31,35 +39,76 @@ public class CodNetworkState {
         this.topologia = topologia;
     }
 
-    public void applySnapshot(ElementState[] snapshot) {
-        if (snapshot == null) {
-            return;
+    /** Aplica el estado completo recibido al suscribirse. @return cuántos elementos cambiaron. */
+    public int applySnapshot(ElementState[] snapshot) {
+        int aplicados = 0;
+        if (snapshot != null) {
+            for (ElementState es : snapshot) {
+                if (applyElement(es)) {
+                    aplicados++;
+                }
+            }
         }
-        for (ElementState es : snapshot) {
-            applyElement(es);
-        }
+        return aplicados;
     }
 
-    public void applyUpdate(StateUpdate update) {
-        if (update == null || update.changes == null) {
-            return;
+    /** @return true si al menos un elemento cambió (las notificaciones repetidas o viejas se ignoran) */
+    public boolean applyUpdate(StateUpdate update) {
+        boolean cambio = false;
+        if (update != null && update.changes != null) {
+            for (ElementState es : update.changes) {
+                cambio |= applyElement(es);
+            }
         }
-        for (ElementState es : update.changes) {
-            applyElement(es);
-        }
+        return cambio;
     }
 
-    private void applyElement(ElementState es) {
+    /**
+     * Aplica un cambio solo si es más nuevo que el que ya se tiene, por el instante del datagrama que lo causó
+     * ({@code since}). Tras un rebalanceo dos instancias de TelemetryProcessing pueden notificar el mismo elemento; con
+     * esta regla el orden de llegada no importa. Desempate como en el ADR 0008: con el mismo instante, un datagrama no
+     * reemplaza al vigente y un reporte de campo sí.
+     */
+    private boolean applyElement(ElementState es) {
         if (es == null) {
-            return;
+            return false;
         }
         EstadoOperativo st = EstadoOperativo.valueOf(es.state);
-        Instant since = (es.since == null || es.since.isBlank()) ? null : Instant.parse(es.since);
+        Instant since = vacioANulo(es.since) == null ? null : Instant.parse(es.since);
+        Elemento nuevo = new Elemento(st, since, vacioANulo(es.causeId), vacioANulo(es.causeKind),
+                vacioANulo(es.causeEmittedAt) == null ? null : Instant.parse(es.causeEmittedAt));
+        Map<String, Elemento> mapa;
         if ("TRANSFORMADOR".equals(es.elementType)) {
-            transformadores.put(es.elementId, new Elemento(st, since));
+            mapa = transformadores;
         } else if ("CIRCUITO".equals(es.elementType)) {
-            circuitos.put(es.elementId, new Elemento(st, since));
+            mapa = circuitos;
+        } else {
+            return false;
         }
+        boolean[] aplicado = {false};
+        mapa.compute(es.elementId, (id, vigente) -> {
+            if (esMasNuevo(nuevo, vigente)) {
+                aplicado[0] = true;
+                return nuevo;
+            }
+            return vigente;
+        });
+        return aplicado[0];
+    }
+
+    static boolean esMasNuevo(Elemento nuevo, Elemento vigente) {
+        if (vigente == null || vigente.desde() == null) {
+            return true;
+        }
+        if (nuevo.desde() == null) {
+            return false;
+        }
+        int c = nuevo.desde().compareTo(vigente.desde());
+        return c > 0 || (c == 0 && CAUSA_REPORTE.equals(nuevo.causaTipo()));
+    }
+
+    private static String vacioANulo(String s) {
+        return (s == null || s.isBlank()) ? null : s;
     }
 
     public Elemento transformador(String id) {
@@ -88,10 +137,11 @@ public class CodNetworkState {
                 Transformador t = topologia.transformador(tid);
                 Elemento e = transformador(tid);
                 trafos.add(new VistaEstado.Transformador(t.id(), t.barrio(), t.capacidadKva().doubleValue(),
-                        t.latitud(), t.longitud(), e.estado().name(), e.desde()));
+                        t.latitud(), t.longitud(), e.estado().name(), e.desde(), e.causaId(), e.causaEmitidoEn()));
             }
             Elemento ec = circuito(id);
-            lista.add(new VistaEstado.Circuito(c.id(), c.nombre(), c.zona(), ec.estado().name(), ec.desde(), trafos));
+            lista.add(new VistaEstado.Circuito(c.id(), c.nombre(), c.zona(), ec.estado().name(), ec.desde(), trafos,
+                    ec.causaId(), ec.causaEmitidoEn()));
         }
         return new VistaEstado(Instant.now(), alcance, usuario, lista);
     }

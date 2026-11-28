@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
 public class CriticalEventManager {
 
     /** Un dispositivo cambió de estado efectivo por un datagrama o un reporte. */
-    private record Transicion(UUID causaId, Instant ts) { }
+    private record Transicion(UUID causaId, Instant ts, Instant emitidoEn) { }
 
     /** Lo que una transacción escribirá en la base y aplicará a la caché al confirmarse. */
     private final class Trabajo {
@@ -63,13 +63,15 @@ public class CriticalEventManager {
         void propagar(String transformadorId, Map<String, EstadoDispositivo> nuevosEstados, Transicion ultima,
                       Instant desdeSinCambio) {
             Instant desde = ultima != null ? ultima.ts() : desdeSinCambio;
-            var calculoT = cache.calcularTransformador(transformadorId, nuevosEstados, desde);
+            String causaId = ultima != null ? ultima.causaId().toString() : null;
+            Instant causaEmitidoEn = ultima != null ? ultima.emitidoEn() : null;
+            var calculoT = cache.calcularTransformador(transformadorId, nuevosEstados, desde, causaId, causaEmitidoEn);
             CurrentStatusCache.CalculoCircuito calculoC = null;
             if (calculoT.cambia()) {
                 String circuitoId = topologia.transformador(transformadorId).circuitoId();
                 tomarLockDelCircuito(circuitoId);
-                calculoC = cache.calcularCircuito(circuitoId, calculoT.anterior(), calculoT.nuevo(), desde,
-                        circuitosDelTrabajo.get(circuitoId));
+                calculoC = cache.calcularCircuito(circuitoId, calculoT.anterior(), calculoT.nuevo(), desde, causaId,
+                        causaEmitidoEn, circuitosDelTrabajo.get(circuitoId));
                 circuitosDelTrabajo.put(circuitoId, calculoC);
                 estados.add(new FilaEstado(EstadoRepository.TRANSFORMADOR, transformadorId, calculoT.nuevo().name(),
                         EstadoOperativo.NORMAL.name(), desde));
@@ -160,7 +162,7 @@ public class CriticalEventManager {
                     if (antes != despues) {
                         t.cambios.add(new FilaCambio(EstadoRepository.DISPOSITIVO, dispositivoId, antes.name(),
                                 despues.name(), dg.id(), dg.timestamp()));
-                        transiciones.add(new Transicion(dg.id(), dg.timestamp()));
+                        transiciones.add(new Transicion(dg.id(), dg.timestamp(), dg.emitidoEn()));
                     }
                 }
                 nuevosEstados.put(dispositivoId, actual);
@@ -199,7 +201,7 @@ public class CriticalEventManager {
         if (antes != despues) {
             t.cambios.add(new FilaCambio(EstadoRepository.DISPOSITIVO, objetivo, antes.name(), despues.name(),
                     reporte.id(), reporte.ocurridoEn()));
-            transicion = new Transicion(reporte.id(), reporte.ocurridoEn());
+            transicion = new Transicion(reporte.id(), reporte.ocurridoEn(), reporte.emitidoEn());
         }
         guardarSiCambio(t, objetivo, original, actual, reporte.ocurridoEn());
         t.propagar(transformadorId, Map.of(objetivo, actual), transicion, reporte.ocurridoEn());

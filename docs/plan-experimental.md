@@ -1,0 +1,50 @@
+# Plan experimental
+
+Pruebas P1–P6 que comparan el monolito con la arquitectura distribuida (sección 5.2 del informe). **P7 es el análisis anual
+R7 (Master-Worker) y queda fuera de este plan** (lo desarrolla otra persona). Los escenarios de calidad E1–E6 están en
+[arquitectura.md](arquitectura.md) §2; la comparación, en §7. Cómo se ejecutan: [pruebas-sala.md](pruebas-sala.md).
+
+## Condiciones comunes
+- `--semilla=42` en todas las corridas.
+- Nombre de corrida: `<impl>-<prueba>-<config>-r<n>` (p. ej. `mono-p1-k50-r2`, `dist-p4-k50-r1`), con **salida propia**
+  (`--salida`, outbox y `registro-emitidos.csv` separados). `impl` es `mono` o `dist`.
+- **3 repeticiones**, salvo que la prueba indique otra cosa.
+- Se **descartan los primeros 60 s** de cada corrida (calentamiento) en el throughput y la latencia.
+- Se **limpian los datos de tiempo real** antes de cada corrida (`docker/postgres/reiniciar-operacion.sql`, tópicos de Kafka y
+  caché de estado en memoria, reiniciando los procesos), de modo que cada corrida parte del mismo estado.
+- **Transporte Ice en ambas implementaciones** (el monolito escucha el mismo `TelemetryIngestor`).
+- Configuración de referencia del distribuido: **2 instancias de TelemetryProcessing, 1 de Ingestion y 1 broker**. El monolito es
+  un proceso con su base; su thread pool de Ice (`Ice.ThreadPool.Server.Size/SizeMax`) queda anotado en cada corrida.
+- Cada corrida registra en `config.env` las instancias de cada nodo, la configuración (pools, concurrencia, JVM) y el commit
+  (`git rev-parse HEAD`) de cada máquina.
+
+## Pruebas
+
+| Prueba | Escenario | Configuración | Qué se mide | Corridas |
+|---|---|---|---|---|
+| **P1 Escalones de carga** | E1 | `--k=10, 50, 100 --velocidad=1 --intervalo=30 --duracion=600`; distribuido en la configuración de referencia | Throughput por segundo, latencia de procesamiento p50/p95/p99, pérdida | 3 × 3 niveles × 2 impl. = 18 |
+| **P2 Saturación y escalado** | E1 | `--k=100 --velocidad=0` (lo más rápido posible); distribuido con 1 y con 2 instancias de processing (Ingestion fija en 1; solo se duplica si se satura antes, y queda anotado) | Throughput máximo sostenido, carga de saturación, escalado = máx(2) ÷ máx(1) − 1 | 3 × (monolito, distribuido con 1, distribuido con 2) = 9 |
+| **P3 Red inestable** | E2 | Corte de red de 30 s de los macromedidores de T-101, T-102 y T-103, y corte de 30 s del terminal CUAD-03, con señales críticas durante el corte; carga nominal | Entrega 100 %, duplicados 0, tiempo desde la recuperación hasta registrar lo retenido | 3 × 2 escenarios × 2 impl. = 12 |
+| **P4 Caída de un nodo** | E2, E6 | `--k=50`; a mitad de la corrida, SIGKILL al monolito o a una de las dos instancias de processing; el instante se marca en el archivo de eventos | Pérdida, throughput durante la falla, tiempo de recuperación, recepción aceptando lotes todo el tiempo, Last Gasp/TAMPER emitidos durante la falla registrados una vez | 3 × 2 impl. = 6 |
+| **P5 Notificación** | E3 | Cliente de consola con los 30 operadores ([cliente-medicion.md](cliente-medicion.md)); `--evento=LAST_GASP@<seg>:<transformador>` y `TAMPER_ALARM` en varias zonas, con carga nominal y con `--k=50` | Latencia emisión → recepción p95/p99, 100 % de la zona notificada, 0 de otras zonas | 3 × 2 cargas × 2 impl. = 12 |
+| **P6 Nuevo tipo de evento** | E4 | Script de apoyo: carga nominal mientras se despliega el cambio (hecho a mano en una rama); al final, conciliación | Pérdida durante el despliegue (componentes, líneas y horas se cuentan a mano) | 1 por impl. = 2 |
+
+## Decisiones de la orquestación (lo que el informe no fija)
+Se anotan aquí para que el informe las cite y se puedan cambiar sin tocar el código (son variables de los scripts, ver
+[pruebas-sala.md](pruebas-sala.md)):
+
+| Tema | Decisión |
+|---|---|
+| Carga nominal (P3, P5, P6) | El piloto: `--k=1`, 720 dispositivos, 24 datagramas/s, `--velocidad=1 --intervalo=30` |
+| Duración | P1, P4 y P5: 600 s; P3: 600 s (el corte va del segundo 60 al 90, `CORTE_SEG=30`); P2: 600 s simulados al máximo ritmo; P6: 900 s |
+| Calentamiento | 60 s desde el primer dato persistido (`--descartar`); en P3 el corte empieza en el segundo 60 |
+| P2, duplicar Ingestion | Solo con `INGESTION_USADAS=2` y se anota en `config.env` (`ingestion_duplicada_por_saturacion`) |
+| P3, «tiempo desde la recuperación hasta registrar lo retenido» | Instante de recuperación = primera emisión + fin del corte (60 + `CORTE_SEG` = 90 s). Lecturas retenidas: emitidas antes de ese instante y persistidas después; reportes retenidos: registrados después. Tiempo = último registro − recuperación |
+| P3, cortes y señales | 30 s, el máximo del estímulo de E2 (no los 120 s de los escenarios `corte-red` y `corte-terminal` del simulador, que son de demostración). Durante el corte: `TAMPER_ALARM` en SM-0010 (70 s) y `LAST_GASP` de T-103 (75 s) en el corte de red; reporte de fraude de CUAD-03 (75 s) en el corte del terminal |
+| P4, instante de la falla | Mitad de la duración (300 s), contado desde que el simulador empieza a emitir; el SIGKILL escribe `FALLA` en `eventos.csv` |
+| P4, recuperación | El monolito se vuelve a arrancar a los 30 s (`REINICIAR_TRAS`); la instancia de processing no se reinicia (la otra toma sus particiones tras el rebalanceo) |
+| P4, eventos críticos | `LAST_GASP` y `TAMPER_ALARM` programados durante la falla (segundos 280 a 360): deben quedar registrados exactamente una vez |
+| P5, eventos | `LAST_GASP` en T-101, T-201, T-301 y T-401 (zonas MT-01 a MT-04) y `TAMPER_ALARM` en SM-0010, SM-0170, SM-0330 y SM-0490, repartidos entre los segundos 60 y 300 |
+| P5, polling | El del monolito es el de la consola real (`data-polling` de `/consola`, 1 s) |
+| Saturación | Primer escalón en que el throughput crece menos de 5 % o la p95 de la latencia supera 1 s |
+| Recuperación | Primer instante en que la media móvil de 5 s vuelve al 90 % del throughput previo a la falla (promedio de los 30 s anteriores) |

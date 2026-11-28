@@ -9,8 +9,11 @@ spring:
       maximum-pool-size: ${SMARTGRID_DB_POOL:20}
       connection-init-sql: SET TIME ZONE 'UTC'
   flyway:
+    # Processing, OperativeStorage y COD comparten la base del distribuido: los tres aplican el MISMO conjunto de
+    # migraciones (si cada uno aplicara uno distinto, Flyway rechazaría las ya aplicadas por otro)
     locations: >-
       classpath:db/migration/catalogo,
+      classpath:db/migration/operacion,
       classpath:db/migration/organizacion
   jackson:
     serialization:
@@ -33,5 +36,9 @@ smartgrid:
   cod:
     observer-id: ${SMARTGRID_COD_OBSERVER_ID:cod-1}
     ice-endpoints: ${SMARTGRID_COD_ICE_ENDPOINTS:tcp -h 0.0.0.0 -p 10002}
-    state-publisher-proxy: ${SMARTGRID_STATE_PUBLISHER_PROXY:StatePublisher:tcp -h localhost -p 10001}
+    # En la sala: tcp -h <ip del COD> -p 10002 (a dónde debe llamar TelemetryProcessing); vacío = lo que publique Ice
+    ice-published-endpoints: ${SMARTGRID_COD_ICE_PUBLISHED_ENDPOINTS:}
+    # Lista separada por comas, una por instancia de TelemetryProcessing; SMARTGRID_STATE_PUBLISHER_PROXY (uno solo)
+    # se sigue aceptando como caso de un elemento
+    state-publisher-proxies: ${SMARTGRID_STATE_PUBLISHER_PROXIES:${SMARTGRID_STATE_PUBLISHER_PROXY:StatePublisher:tcp -h localhost -p 10001}}
     subscribe-retry-ms: ${SMARTGRID_SUBSCRIBE_RETRY_MS:5000}

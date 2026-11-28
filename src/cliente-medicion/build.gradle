@@ -1,0 +1,28 @@
+plugins { id 'application' }
+
+// Cliente de consola para medir la latencia de notificación (E3): inicia sesión con los 30 operadores y registra cada
+// cambio de estado que les llega (SSE en el distribuido, polling en el monolito). Java puro, sin Spring.
+application {
+    mainClass = 'co.edu.smartgrid.cliente.Main'
+}
+
+dependencies {
+    implementation project(':comun')
+    implementation platform('com.fasterxml.jackson:jackson-bom:2.17.2')
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core:3.26.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('run') {
+    workingDir = rootProject.projectDir
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'data.dir', "${rootProject.projectDir}/data"
+    testLogging { events 'failed'; exceptionFormat 'full' }
+}

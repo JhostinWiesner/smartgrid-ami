@@ -1,4 +1,7 @@
 # Arquitectura distribuida: Kafka (KRaft) + PostgreSQL 16.6 (OperativeStorage + COD OrganizationDB)
+# En una sola máquina basta `docker compose up -d`. En la sala, con varias máquinas, hay que anunciar la IP real:
+#   KAFKA_ADVERTISED_HOST=<ip de esta máquina> docker compose -f docker/distribuido/docker-compose.yml up -d
+# (scripts/sala/broker-y-base.sh lo hace con sala.env)
 name: smartgrid-distribuido
 
 services:
@@ -10,7 +13,8 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # IP o nombre con el que los demás nodos llegan al broker (en la sala: la IP de esta máquina)
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://${KAFKA_ADVERTISED_HOST:-localhost}:9092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
@@ -33,7 +37,7 @@ services:
       POSTGRES_USER: smartgrid
       POSTGRES_PASSWORD: smartgrid
     ports:
-      - "5434:5432"
+      - "${PUERTO_BD_DISTRIBUIDO:-5434}:5432"
     shm_size: 1gb
     volumes:
       - distribuido-datos:/var/lib/postgresql/data

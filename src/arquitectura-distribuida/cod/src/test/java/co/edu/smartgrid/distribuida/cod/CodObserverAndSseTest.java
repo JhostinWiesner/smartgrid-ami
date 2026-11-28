@@ -47,7 +47,7 @@ class CodObserverAndSseTest {
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("smartgrid.cod.ice-endpoints", () -> "tcp -h 127.0.0.1 -p 0");
-        r.add("smartgrid.cod.state-publisher-proxy", () -> "");
+        r.add("smartgrid.cod.state-publisher-proxies", () -> "");
     }
 
     @Autowired
@@ -67,8 +67,8 @@ class CodObserverAndSseTest {
                     caller.stringToProxy("MonitoringObserver-cod-1:" + iceClient.publishedEndpointString()));
 
             obs.notifyStateChange(new StateUpdate("T-101", "MT-01", new ElementState[] {
-                    new ElementState("TRANSFORMADOR", "T-101", "CORTE", "2025-01-01T00:00:30Z"),
-                    new ElementState("CIRCUITO", "MT-01", "CORTE", "2025-01-01T00:00:30Z")
+                    new ElementState("TRANSFORMADOR", "T-101", "CORTE", "2025-01-01T00:00:30Z", "", "", ""),
+                    new ElementState("CIRCUITO", "MT-01", "CORTE", "2025-01-01T00:00:30Z", "", "", "")
             }));
         }
 

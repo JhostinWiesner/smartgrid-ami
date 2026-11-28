@@ -51,7 +51,7 @@ telemetría masiva de la ruta hacia los operadores.
 
 ```mermaid
 flowchart LR
-  sim[simulador-ami] -->|ZeroC Ice ⚠<br/>contrato v1| mono[monolito-base]
+  sim[simulador-ami] -->|ZeroC Ice<br/>contrato v1| mono[monolito-base]
   sim -->|ZeroC Ice<br/>contrato v1| dist[arquitectura-distribuida]
   mono --> comun
   dist --> comun
@@ -62,14 +62,17 @@ flowchart LR
 |---|---|---|---|
 | `comun` | Lógica de dominio pura: modelo, topología, reglas de estado, energía por integral de potencia, balance, clasificación y críticos | Java 17 sin Spring | [0003](adr/0003-modulo-comun.md), [0006](adr/0006-metodo-energia-mensual.md), [0007](adr/0007-umbral-y-criticos.md), [0008](adr/0008-codigos-evento-y-estados.md) |
 | `simulador-ami` | Reemplaza los nodos de borde: medidores, macromedidores con outbox y terminales de campo; escenarios, escala k y registro de emitidos | Java 17, ZeroC Ice, `HttpClient`, Jackson | [0012](adr/0012-dispositivos-sinteticos-y-precarga.md), [simulador.md](simulador.md) |
+| `contratos-ice` | Contratos Slice compartidos (`src/contratos-ice/slice/`) y runtime de Ice: una sola fuente para simulador, monolito y distribuido | ZeroC Ice 3.7.10 | [0017](adr/0017-zeroc-ice-middleware.md) |
+| `cliente-medicion` | Cliente de consola de los 30 operadores para medir E3 (SSE o polling): latencia y aciertos por zona | Java 17, `HttpClient`, Jackson | [cliente-medicion.md](cliente-medicion.md) |
 | `monolito-base` | Línea base experimental: un proceso, todo síncrono | Spring Boot, JDBC, PostgreSQL | [0002](adr/0002-spring-boot-en-backends.md), [0009](adr/0009-monolito-sincrono-polling.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md) |
 | `arquitectura-distribuida` | Arquitectura refinada con patrones | ZeroC Ice 3.7.10, Kafka 3.7.1, Spring Boot, PostgreSQL | [0002](adr/0002-spring-boot-en-backends.md), [0010](adr/0010-persistencia-jdbc-copy-flyway.md), [0011](adr/0011-kafka-arquitectura-distribuida.md), [0013](adr/0013-persistenceapi-limite-conocido.md), [0017](adr/0017-zeroc-ice-middleware.md) |
 
 Reglas que mantienen la comparación justa:
 
 - **Los dos backends exponen el mismo contrato y el mismo transporte** ([contrato-datagrama.md](contrato-datagrama.md)):
-  el simulador envía por ZeroC Ice (`slice/Telemetry.ice`) a cualquiera de los dos cambiando solo el proxy. ⚠ El monolito
-  recibe hoy por HTTP/JSON; falta agregarle la recepción por Ice para medir ambos en las mismas condiciones.
+  el simulador envía por ZeroC Ice (`src/contratos-ice/slice/Telemetry.ice`, una sola fuente de la que generan código el
+  simulador, el monolito y el distribuido) a cualquiera de los dos cambiando solo el proxy. El monolito conserva HTTP/JSON
+  para las pruebas y la consola.
 - **La lógica de dominio vive solo en `comun`.** Los backends orquestan E/S, transporte y persistencia;
   así la diferencia medida viene de la arquitectura y no de algoritmos distintos.
 - **El análisis anual usa el mismo algoritmo** (recorrido completo, integral de la potencia) en ambos.
@@ -166,7 +169,14 @@ Despliegue en varias máquinas de las salas. Los nodos siguen el diagrama de des
 
 - **ZeroC Ice** (ADR 0017) para toda llamada remota síncrona y para el Observer: `TelemetryIngestor` (Ingestion, puerto
   10000), `StatePublisher` (TelemetryProcessing, 10001), `MonitoringObserver` (COD, 10002) y `PersistenceService`
-  (OperativeStorage, 10003). Contratos en `src/arquitectura-distribuida/slice/`.
+  (OperativeStorage, 10003). Contratos en `src/contratos-ice/slice/`.
+- **COD con varias instancias de TelemetryProcessing:** cada instancia solo notifica los cambios de las particiones que consume,
+  así que el COD se suscribe a **todas** (`SMARTGRID_STATE_PUBLISHER_PROXIES`, lista separada por comas; la variable
+  `SMARTGRID_STATE_PUBLISHER_PROXY` sigue valiendo como caso de uno). Cada `SMARTGRID_SUBSCRIBE_RETRY_MS` (5 s) se vuelve a
+  suscribir: una instancia que no respondía o que se reinició se registra sola, y cada suscripción devuelve el estado completo.
+  Tras un rebalanceo dos instancias pueden notificar el mismo elemento: el COD aplica un cambio solo si es más nuevo que el que
+  tiene, por el instante del datagrama que lo causó (`since`), con el desempate del ADR 0008 (con el mismo instante un datagrama
+  no reemplaza al vigente y un reporte de campo sí). Cada `ElementState` lleva `causeId`, `causeKind` y `causeEmittedAt`.
 - **Kafka** (ADR 0011) entre Ingestion y TelemetryProcessing: tópicos `telemetria` (8 particiones), `eventos-criticos` (4) y
   `reportes-campo` (4), clave `transformer_id`, productor idempotente con `acks=all`, y confirmación del consumidor solo
   después de persistir. Las instancias de TelemetryProcessing forman un grupo de consumidores (Competing Consumers).
@@ -191,6 +201,9 @@ Despliegue en varias máquinas de las salas. Los nodos siguen el diagrama de des
 | Nuevo tipo de evento | Configuración de `comun` | Configuración de `comun` | E4 |
 | Análisis anual | Secuencial, un disco | Particionado entre workers | E5 |
 
+Las pruebas que miden estas diferencias (P1 a P6, con sus parámetros, repeticiones y métricas) están en
+[plan-experimental.md](plan-experimental.md); cómo se ejecutan en las salas, en [pruebas-sala.md](pruebas-sala.md).
+
 La mejora del distribuido en el análisis anual incluye el efecto de sumar máquinas y discos; el
 informe debe separarlo del efecto de los patrones (por ejemplo, corriendo también el distribuido en
 una sola máquina).
@@ -210,7 +223,5 @@ una sola máquina).
 |---|---|---|
 | Cambios del diagrama de despliegue (⚠) | Multiplicidad, broker replicado con ack, Observer por tópico con filtro de zona, interfaz de R7 hacia la COD, protocolos reales, FieldTerminal con Outbox | Informe (Fase 3) |
 | Analytics y Worker (R7) | ReportsCoordinator, AnalyticsWorker y ETL-Ingestor; hoy solo existe el esbozo `Analytics.ice` | E5 |
-| Monolito por Ice | Servant `TelemetryIngestor` en `monolito-base` con el mismo Slice | Comparación E1–E3, E6 |
 | Despliegue en varias máquinas | `KAFKA_ADVERTISED_LISTENERS` y los proxies Ice usan `localhost` por defecto; hay que fijar la IP de cada nodo | Distribuido en la sala |
-| COD con varias instancias de TelemetryProcessing | El COD se suscribe a un solo `StatePublisher` (`SMARTGRID_STATE_PUBLISHER_PROXY`); con varias instancias recibiría solo los cambios de las particiones de esa | E3, E6 |
 | Reparto del trabajo | Responsables en la tabla "Estado actual" de [AGENTS.md](../AGENTS.md) | Ambos backends |

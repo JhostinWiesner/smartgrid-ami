@@ -86,19 +86,51 @@ public class RecepcionService {
                     + LoteDatagramas.TAMANO_MAXIMO);
         }
 
-        List<Datagrama> validos = new ArrayList<>();
-        List<RespuestaLote.Rechazo> rechazados = new ArrayList<>();
+        List<Datagrama> parseados = new ArrayList<>();
+        List<RespuestaLote.Rechazo> malformados = new ArrayList<>();
         for (JsonNode nodo : lista) {
-            Datagrama d;
             try {
-                d = json.treeToValue(nodo, Datagrama.class);
+                Datagrama d = json.treeToValue(nodo, Datagrama.class);
+                if (d == null) {
+                    malformados.add(new RespuestaLote.Rechazo(null, "datagrama vacío"));
+                } else {
+                    parseados.add(d);
+                }
             } catch (JsonProcessingException | IllegalArgumentException e) {
-                rechazados.add(new RespuestaLote.Rechazo(uuid(nodo.get("id")).orElse(null), "datagrama mal formado"));
-                continue;
+                malformados.add(new RespuestaLote.Rechazo(uuid(nodo.get("id")).orElse(null), "datagrama mal formado"));
             }
-            Optional<String> motivo = d == null ? Optional.of("datagrama vacío") : validador.motivoDeRechazo(d);
+        }
+        return validarYProcesar(loteId, recibidoEn, parseados, malformados);
+    }
+
+    /**
+     * Misma recepción para un transporte que ya entrega los datagramas tipados (ZeroC Ice): valida, clasifica,
+     * persiste y actualiza el estado antes de volver, igual que el endpoint HTTP.
+     *
+     * @param malformados los que el transporte no pudo convertir (formato inválido); se responden como rechazados
+     * @throws SolicitudInvalida si el lote está vacío o supera el máximo
+     */
+    public RespuestaLote recibirDatagramas(UUID loteId, List<Datagrama> parseados,
+                                           List<RespuestaLote.Rechazo> malformados, Instant recibidoEn) {
+        int total = parseados.size() + malformados.size();
+        if (total == 0) {
+            throw new SolicitudInvalida("datagramas debe ser una lista no vacía");
+        }
+        if (total > LoteDatagramas.TAMANO_MAXIMO) {
+            throw new SolicitudInvalida("El lote tiene " + total + " datagramas; el máximo es "
+                    + LoteDatagramas.TAMANO_MAXIMO);
+        }
+        return tiempoLote.record(() -> validarYProcesar(loteId, recibidoEn, parseados, malformados));
+    }
+
+    private RespuestaLote validarYProcesar(UUID loteId, Instant recibidoEn, List<Datagrama> parseados,
+                                           List<RespuestaLote.Rechazo> malformados) {
+        List<Datagrama> validos = new ArrayList<>();
+        List<RespuestaLote.Rechazo> rechazados = new ArrayList<>(malformados);
+        for (Datagrama d : parseados) {
+            Optional<String> motivo = validador.motivoDeRechazo(d);
             if (motivo.isPresent()) {
-                rechazados.add(new RespuestaLote.Rechazo(d == null ? null : d.id(), motivo.get()));
+                rechazados.add(new RespuestaLote.Rechazo(d.id(), motivo.get()));
             } else {
                 validos.add(d);
             }
@@ -146,6 +178,15 @@ public class RecepcionService {
         } catch (JsonProcessingException | IllegalArgumentException e) {
             return new RespuestaReporte(uuid(cuerpo.get("id")).orElse(null), "RECHAZADO", "reporte mal formado");
         }
+        return procesarReporteParseado(reporte);
+    }
+
+    /** Misma recepción para un transporte que entrega el reporte tipado (ZeroC Ice). */
+    public RespuestaReporte recibirReporte(ReporteCampo reporte) {
+        return tiempoReporte.record(() -> procesarReporteParseado(reporte));
+    }
+
+    private RespuestaReporte procesarReporteParseado(ReporteCampo reporte) {
         Optional<String> motivo = validadorReportes.motivoDeRechazo(reporte);
         if (motivo.isPresent()) {
             return new RespuestaReporte(reporte.id(), "RECHAZADO", motivo.get());
