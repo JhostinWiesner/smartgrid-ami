@@ -678,5 +678,6 @@ de prioridad Alta, viajaba por `telemetria`). Pruebas nuevas: 3 en `comun` (71 e
 en Processing (`MetricasProcessing`, micrometer-core, log periódico), Ingestion (`ContadoresIngestion`) y COD (Actuator, solo
 administrador). **Hallazgo y corrección:** Ingestion registraba el id como visto antes de publicar en Kafka; si el broker fallaba, el
 reintento del emisor recibía `DUPLICATE` y el lote se perdía (contradice E2 y E6). Ahora `IdempotentReceiver.forget` libera los ids
-si la publicación falla. Pruebas de Ingestion: 10. No verificado en esta máquina (sin Docker): las pruebas del COD con
-Testcontainers, incluidas las dos de permisos de Actuator, y las del resto de Processing.
+si la publicación falla. Pruebas de Ingestion: 10. Verificado con Docker, módulo por módulo: monolito 129, COD 13 (incluye los dos permisos de Actuator),
+Processing 6 y OperativeStorage 1, todas en verde. Una ejecución en paralelo de todos los módulos se detuvo por falta de memoria
+y otras fallaron por un bloqueo de OneDrive sobre `build/test-results` (no eran fallos de prueba): conviene correr los módulos de a uno.
