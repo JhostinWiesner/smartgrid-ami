@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: analytics
+  main:
+    web-application-type: none
+  datasource:
+    # DataWarehouse: PostgreSQL propio, solo con el esquema analitica (ADR 0019)
+    url: ${SMARTGRID_DW_URL:jdbc:postgresql://localhost:5435/smartgrid}
+    username: ${SMARTGRID_DW_USER:smartgrid}
+    password: ${SMARTGRID_DW_PASSWORD:smartgrid}
+    hikari:
+      maximum-pool-size: ${SMARTGRID_DW_POOL:10}
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    locations: classpath:db/migration/analitica
+
+smartgrid:
+  data-dir: ${SMARTGRID_DATA_DIR:data}
+  analytics:
+    ice-endpoints: ${SMARTGRID_ANALYTICS_ICE_ENDPOINTS:tcp -h 0.0.0.0 -p 10004}
+    # Una tarea sin resultado tras este plazo vuelve a la cola (ADR 0019)
+    task-timeout-ms: ${SMARTGRID_ANALYTICS_TASK_TIMEOUT_MS:120000}
+    max-intentos: ${SMARTGRID_ANALYTICS_MAX_INTENTOS:3}
+  precarga:
+    csv: ${TELEMETRIA_CSV:}
+    filas-por-bloque: ${PRECARGA_FILAS_POR_BLOQUE:10000000}
+    truncar: ${PRECARGA_TRUNCAR:false}
+    salir-al-terminar: true
