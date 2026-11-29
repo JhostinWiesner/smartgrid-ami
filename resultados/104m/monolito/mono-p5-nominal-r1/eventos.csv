@@ -1,0 +1,4 @@
+instante,evento,detalle
+2026-11-29T04:15:47.212Z,CONFIGURADO,mono-p5-nominal-r1
+2026-11-29T04:15:52.962Z,INICIO_SIMULADOR,mono-p5-nominal-r1
+2026-11-29T04:20:53.344Z,FIN_SIMULADOR,codigo=0

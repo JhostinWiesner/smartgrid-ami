@@ -1,0 +1,8 @@
+clave,valor
+estado,RECUPERADO
+throughput_previo,72000.00
+throughput_minimo,0.00
+throughput_minimo_pct,0.00
+recuperacion_s,37
+instante_falla,2026-11-29T03:26:34.834Z
+nodo,monolito

@@ -1,0 +1,16 @@
+clave,valor
+"recepciones",136
+"cambios_distintos",18
+"latencia_p50_ms",448
+"latencia_p95_ms",850
+"latencia_p99_ms",889
+"latencia_max_ms",889
+"esperados_en_zona",136
+"recibidos_en_zona",136
+"porcentaje_zona_notificada",100.00
+"recibidos_en_otras_zonas",0
+"cambios_no_recibidos",0
+"zona[Comuna 2 (Granada / Santa Mónica)]",40/40 (100.0 %)
+"zona[Comuna 22 (Ciudad Jardín / Pance)]",40/40 (100.0 %)
+"zona[Comuna 3 (San Antonio / El Peñón)]",35/35 (100.0 %)
+"zona[Comuna 8 (Industrial / Salomia)]",21/21 (100.0 %)

@@ -1,0 +1,4 @@
+instante,evento,detalle
+2026-11-29T03:12:37.001Z,CONFIGURADO,mono-p3-corte-red-r1
+2026-11-29T03:12:37.747Z,INICIO_SIMULADOR,mono-p3-corte-red-r1
+2026-11-29T03:15:08.138Z,FIN_SIMULADOR,codigo=0

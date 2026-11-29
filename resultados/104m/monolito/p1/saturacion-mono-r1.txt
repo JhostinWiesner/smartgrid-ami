@@ -1,0 +1,7 @@
+escalon,corrida,k,velocidad,carga_ofrecida_por_s,throughput_medio,latencia_p95_ms
+1,mono-p1-k100-v1-r1,100,1,2400,2087.0,433
+2,mono-p1-k100-v10-r1,100,10,24000,23752.6,403
+3,mono-p1-k100-v30-r1,100,30,72000,71947.6,405
+4,mono-p1-k100-v60-r1,100,60,144000,143915.2,422
+5,mono-p1-k100-v100-r1,100,100,240000,167389.8,50849
+saturacion: escalón 5 (corrida mono-p1-k100-v100-r1, k=100, velocidad=100, 240000 datagramas/s): la p95 (50849 ms) supera 1000 ms
