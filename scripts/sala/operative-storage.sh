@@ -12,6 +12,7 @@ esperar_puerto "$IP_BD_DISTRIBUIDO" "$PUERTO_BD_DISTRIBUIDO" 30 "PostgreSQL del 
 construir :arquitectura-distribuida:operative-storage:bootJar
 export SMARTGRID_DB_URL="$(url_bd "$IP_BD_DISTRIBUIDO" "$PUERTO_BD_DISTRIBUIDO")"
 export SMARTGRID_DB_POOL="$DB_POOL"
+export SMARTGRID_ICE_POOL_SIZE="$ICE_POOL_SIZE" SMARTGRID_ICE_POOL_SIZE_MAX="$ICE_POOL_SIZE_MAX"
 export SMARTGRID_OPERATIVE_STORAGE_ICE_ENDPOINTS="tcp -h 0.0.0.0 -p $PUERTO_ICE_STORAGE"
 lanzar operative-storage "$PUERTO_ICE_STORAGE" "$JAVA_BIN" $JAVA_OPTS_BACKEND -Duser.timezone=UTC \
   -jar "$REPO_DIR/src/arquitectura-distribuida/operative-storage/build/libs/operative-storage.jar"

@@ -19,8 +19,14 @@ import smartgrid.persistence.ReadingRecord;
 import smartgrid.persistence.StateChangeRecord;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,6 +46,8 @@ class OperativeStorageIceTest {
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("smartgrid.operative-storage.ice-endpoints", () -> "tcp -h 127.0.0.1 -p 0");
+        r.add("smartgrid.operative-storage.ice-pool-size", () -> "4");
+        r.add("smartgrid.operative-storage.ice-pool-size-max", () -> "12");
     }
 
     @Autowired
@@ -86,6 +94,44 @@ class OperativeStorageIceTest {
             assertThat(loaded).hasSize(1);
             assertThat(loaded[0].elementId).isEqualTo("SM-0001");
             assertThat(loaded[0].state).isEqualTo("CORTE");
+        }
+    }
+
+    @Test
+    void elThreadPoolDelServidorIceSeConfiguraPorPropiedad() {
+        // Sin esto Ice usa un solo hilo (Server.Size=1) y serializa todas las llamadas de todos los Processing
+        assertThat(iceServer.communicator().getProperties().getProperty("Ice.ThreadPool.Server.Size")).isEqualTo("4");
+        assertThat(iceServer.communicator().getProperties().getProperty("Ice.ThreadPool.Server.SizeMax")).isEqualTo("12");
+    }
+
+    @Test
+    void variasLlamadasConcurrentesPersistenCadaLoteUnaVez() throws Exception {
+        int llamadas = 16;
+        String ts = Instant.parse("2025-01-01T00:00:30Z").toString();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try (Communicator comm = IceHelper.initialize(Map.of())) {
+            PersistenceServicePrx proxy = PersistenceServicePrx.checkedCast(
+                    comm.stringToProxy("PersistenceService:" + iceServer.publishedEndpointString()));
+            List<Callable<Integer>> tareas = new ArrayList<>();
+            for (int i = 0; i < llamadas; i++) {
+                final int n = i;
+                tareas.add(() -> {
+                    ReadingRecord[] lecturas = new ReadingRecord[50];
+                    for (int j = 0; j < lecturas.length; j++) {
+                        lecturas[j] = new ReadingRecord(UUID.randomUUID().toString(), "SM-" + n + "-" + j, "T-101", ts,
+                                120.0, 0.5, 10.0, "NORMAL", ts);
+                    }
+                    return proxy.insertNewReadings(UUID.randomUUID().toString(), Instant.now().toString(), lecturas).length;
+                });
+            }
+            int insertadas = 0;
+            for (Future<Integer> f : pool.invokeAll(tareas)) {
+                insertadas += f.get();
+            }
+            assertThat(insertadas).isEqualTo(llamadas * 50);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM operacion.lectura", Integer.class)).isEqualTo(llamadas * 50);
+        } finally {
+            pool.shutdownNow();
         }
     }
 }
