@@ -8,7 +8,7 @@ R7 (Master-Worker)**: su definición está al final como **propuesta** pendiente
 - `--semilla=42` en todas las corridas.
 - Nombre de corrida: `<impl>-<prueba>-<config>-r<n>` (p. ej. `mono-p1-k50-r2`, `dist-p4-k50-r1`), con **salida propia**
   (`--salida`, outbox y `registro-emitidos.csv` separados). `impl` es `mono` o `dist`.
-- **3 repeticiones**, salvo que la prueba indique otra cosa.
+- **3 repeticiones** en el diseño; **2** en la ejecución (ver "Ejecución"), salvo que la prueba indique otra cosa.
 - Se **descartan los primeros 60 s** de cada corrida (calentamiento) en el throughput y la latencia.
 - Se **limpian los datos de tiempo real** antes de cada corrida (`docker/postgres/reiniciar-operacion.sql`, tópicos de Kafka y
   caché de estado en memoria, reiniciando los procesos), de modo que cada corrida parte del mismo estado.
@@ -22,12 +22,31 @@ R7 (Master-Worker)**: su definición está al final como **propuesta** pendiente
 
 | Prueba | Escenario | Configuración | Qué se mide | Corridas |
 |---|---|---|---|---|
-| **P1 Escalones de carga** | E1 | `--k=100` y `--velocidad=1, 10, 30, 60, 100` (carga ofrecida 24 · k · v = 2.400, 24.000, 72.000, 144.000 y 240.000 datagramas/s), 120 s reales por escalón; distribuido en la configuración de referencia | Throughput por segundo, latencia de procesamiento p50/p95/p99, pérdida, tráfico de red y carga de saturación | 3 × 5 escalones × 2 impl. = 30 |
-| **P2 Saturación y escalado** | E1 | `--k=100 --velocidad=0` (lo más rápido posible); distribuido con 1 y con 2 instancias de processing (Ingestion fija en 1; solo se duplica si se satura antes, y queda anotado) | Throughput máximo sostenido, carga de saturación, escalado = máx(2) ÷ máx(1) − 1 | 3 × (monolito, distribuido con 1, distribuido con 2) = 9 |
-| **P3 Red inestable** | E2 | Corte de red de 30 s de los macromedidores de T-101, T-102 y T-103, y corte de 30 s del terminal CUAD-03, con señales críticas durante el corte; carga nominal | Entrega 100 %, duplicados 0, tiempo desde la recuperación hasta registrar lo retenido | 3 × 2 escenarios × 2 impl. = 12 |
-| **P4 Caída de un nodo** | E2, E6 | `--k=50`; a mitad de la corrida, SIGKILL al monolito o a una de las dos instancias de processing; el instante se marca en el archivo de eventos | Pérdida, throughput durante la falla, tiempo de recuperación, recepción aceptando lotes todo el tiempo, Last Gasp/TAMPER emitidos durante la falla registrados una vez | 3 × 2 impl. = 6 |
-| **P5 Notificación** | E3 | Cliente de consola con los 30 operadores ([cliente-medicion.md](cliente-medicion.md)); `--evento=LAST_GASP@<seg>:<transformador>` y `TAMPER_ALARM` en varias zonas, con carga nominal y con `--k=50` | Latencia emisión → recepción p95/p99, 100 % de la zona notificada, 0 de otras zonas | 3 × 2 cargas × 2 impl. = 12 |
-| **P6 Nuevo tipo de evento** | E4 | Script de apoyo: carga nominal mientras se despliega el cambio (hecho a mano en una rama); al final, conciliación | Pérdida durante el despliegue (componentes, líneas y horas se cuentan a mano) | 1 por impl. = 2 |
+| **P1 Escalones de carga** | E1 | `--k=100` y `--velocidad=1, 10, 30, 60, 100` (carga ofrecida 24 · k · v = 2.400, 24.000, 72.000, 144.000 y 240.000 datagramas/s), 120 s reales por escalón; distribuido en la configuración de referencia | Throughput por segundo, latencia de procesamiento p50/p95/p99, pérdida, tráfico de red y carga de saturación | 2 × 5 escalones × 2 impl. = 20 |
+| **P2 Escalado** | E1 | El escalón más alto de P1 (`--k=100 --velocidad=100`, 240.000 datagramas/s, 120 s reales) con el distribuido con 1 y con 2 instancias de processing (Ingestion fija en 1; solo se duplica si se satura antes, y queda anotado). El máximo del monolito sale del escalón v = 100 de P1 | Throughput máximo sostenido de cada configuración, escalado = máx(2) ÷ máx(1) − 1 | 2 × 2 configuraciones del distribuido = 4 |
+| **P3 Red inestable** | E2 | Corte de red de 30 s de los macromedidores de T-101, T-102 y T-103, y corte de 30 s del terminal CUAD-03, con señales críticas durante el corte; carga nominal; 150 s | Entrega 100 %, duplicados 0, tiempo desde la recuperación hasta registrar lo retenido | 2 × 2 escenarios × 2 impl. = 8 |
+| **P4 Caída de un nodo** | E2, E6 | `--k=100 --velocidad=30` (72.000 datagramas/s, la mitad de la capacidad del monolito), 300 s reales (`--duracion=9000` simulados); a mitad de la corrida, SIGKILL al monolito o a una de las dos instancias de processing; el instante se marca en el archivo de eventos | Pérdida, throughput durante la falla, tiempo de recuperación, recepción aceptando lotes todo el tiempo, Last Gasp/TAMPER emitidos durante la falla registrados una vez | 2 × 2 impl. = 4 |
+| **P5 Notificación** | E3 | Cliente de consola con los 30 operadores ([cliente-medicion.md](cliente-medicion.md)); `LAST_GASP` y `TAMPER_ALARM` en las cuatro zonas, con carga nominal (`--k=1 --velocidad=1 --duracion=300`) y con carga alta (`--k=100 --velocidad=30 --duracion=9000`, 300 s reales) | Latencia emisión → recepción p95/p99, 100 % de la zona notificada, 0 de otras zonas | 2 × 2 cargas × 2 impl. = 8 |
+| **P6 Nuevo tipo de evento** | E4 | Sin corrida (por tiempo): se cuentan los componentes, archivos y líneas que cambian al agregar un tipo de evento en cada implementación, en una rama aparte | Componentes y líneas modificados, horas | — |
+
+## Ejecución (plan reducido del 2026-11-28)
+Por el tiempo disponible: **2 repeticiones** en lugar de 3 (se declara como limitación), P2 solo para el escalado del
+distribuido, P6 sin corrida y P7 con una repetición por configuración. Comandos desde la 104m12, en
+`~/smartgrid-ami-murillos` (con `IMPL=mono` o `IMPL=dist`; nunca dos a la vez):
+
+```bash
+log=/var/tmp/smartgrid-murillos-logs/$IMPL-$(date +%Y%m%dT%H%M).log
+nohup bash -c "
+  set -e
+  scripts/pruebas/p1-escalones.sh     --impl=$IMPL --repeticiones=2
+  scripts/pruebas/p3-red-inestable.sh --impl=$IMPL --repeticiones=2 --duracion=150
+  scripts/pruebas/p4-caida-nodo.sh    --impl=$IMPL --repeticiones=2 --k=100 --velocidad=30 --duracion=9000
+  scripts/pruebas/p5-notificacion.sh  --impl=$IMPL --repeticiones=2 --k=1   --velocidad=1  --duracion=300
+  scripts/pruebas/p5-notificacion.sh  --impl=$IMPL --repeticiones=2 --k=100 --velocidad=30 --duracion=9000
+" > "$log" 2>&1 &
+```
+
+y, solo con el distribuido, el escalado: `scripts/pruebas/p2-saturacion.sh --impl=dist --repeticiones=2`.
 
 ## Decisiones de la orquestación (lo que el informe no fija)
 Se anotan aquí para que el informe las cite y se puedan cambiar sin tocar el código (son variables de los scripts, ver

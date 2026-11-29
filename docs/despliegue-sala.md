@@ -181,9 +181,10 @@ La cuenta `usuario` es **compartida con otros equipos**: no deje credenciales pe
    Si el puerto 22 hacia GitHub está bloqueado: `ssh://git@ssh.github.com:443/JhostinWiesner/smartgrid-ami.git`.
 3. **Chequeo previo de todas las máquinas**, desde 104m12: `scripts/sala/en-todas.sh --chequeo` (cada máquina con los
    puertos que abre su rol; deben estar libres, así que se corre con todo detenido).
-   El límite de desfase del reloj es de 10 ms solo en 104m12 (simulador), 104m03 y 104m16 (las bases): son los únicos
-   relojes que entran en las latencias (`emitido_en` y `persistido_en`). En las demás es de 25 ms, porque timesyncd las
-   deja a 13-16 ms del NTP y sin sudo no se puede instalar chrony (ver `sala.env.104m`).
+   El límite de desfase del reloj es de 20 ms en 104m12 (simulador), 104m03 y 104m16 (las bases): son los únicos relojes
+   que entran en las latencias (`emitido_en` y `persistido_en`), y 20 ms son menos del 5 % de las latencias medidas. Era de
+   10 ms, pero timesyncd oscila (la 104m12 llegó a 11,5 ms y detuvo una prueba) y sin sudo no se puede instalar chrony. En
+   las demás es de 25 ms (13-16 ms del NTP; ver `sala.env.104m`). El informe declara el error posible de la latencia.
 
 ### En cada sesión (desde 104m12)
 `scripts/sala/en-todas.sh` ejecuta algo en todas las máquinas de `sala.env` y antepone a cada línea el nombre y los roles de
