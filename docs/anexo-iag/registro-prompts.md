@@ -598,8 +598,8 @@ el dataset completo (docs/monolito.md) y la arquitectura distribuida. Sin push.
 ## 2026-11-27 — Arquitectura distribuida (Alejandro Murillo)
 
 Prompt completo en [prompt-arquitectura-distribuida.md](prompt-arquitectura-distribuida.md) (antes en la raíz del
-repositorio) y plan resultante en [plan-implementacion-distribuida.md](plan-implementacion-distribuida.md) (histórico, antes
-`src/arquitectura-distribuida/IMPLEMENTATION_PLAN.md`). Resultado: commit `6990f24` (Ingestion, Kafka, TelemetryProcessing, COD y OperativeStorage; transporte Ice en
+repositorio) y plan resultante (antes `src/arquitectura-distribuida/IMPLEMENTATION_PLAN.md`; eliminado el 2026-11-29 por desactualizado, queda
+en el historial de git). Resultado: commit `6990f24` (Ingestion, Kafka, TelemetryProcessing, COD y OperativeStorage; transporte Ice en
 el simulador) y `c4ef74a` (workflow con `slice2java`). Pendiente: Analytics y Worker (R7).
 
 ## 2026-11-27 — Documentación de la arquitectura distribuida
@@ -665,7 +665,7 @@ Revisión completa de los `.md` contra el código; el plan está en `.claude/pla
 `docs/correcciones-revision`):** contrato (retención del estado y desempate en lugar de «último datagrama»), corridas del monolito
 por Ice, 16 particiones (no 24), módulos del ADR 0001, actualizaciones de los ADR 0002 y 0015, V4 a V7 en el ADR 0016, README con
 `slice2java` y Docker, enlaces en README y AGENTS, `ARCHITECTURE.md` con varias instancias, y el plan inicial del distribuido
-movido a `plan-implementacion-distribuida.md` (histórico). Conteo de pruebas medido con JDK 17: comun 68, simulador-ami 61,
+movido a `docs/anexo-iag/` como histórico (eliminado el 2026-11-29; queda en el historial de git). Conteo de pruebas medido con JDK 17: comun 68, simulador-ami 61,
 cliente-medicion 8; el monolito (127) no se re-verificó por no tener Docker activo. Pendientes de respuesta del usuario: clasificación
 Flynn del Worker (SIMD/MIMD) y origen de la exigencia de Ice en el ADR 0017. La corrección del enrutamiento de TAMPER_ALARM (A5) se
 documenta junto con su código en la Fase B.

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # P7 Análisis anual (R7, escenario E5): lanza el análisis en el monolito y/o en el distribuido, espera a que termine, verifica las
-# 960 filas contra data/balance_mensual_referencia.csv y los críticos, y registra la duración. PROPUESTA pendiente de que la
-# valide quien define P7 (docs/plan-experimental.md): este script solo deja la herramienta lista.
+# 960 filas contra data/balance_mensual_referencia.csv y los críticos, y registra la duración (docs/plan-experimental.md, P7).
 # Uso: scripts/pruebas/p7-analisis.sh [--impl=mono|dist|ambas] [--workers=N] [opciones]
 #
 # NO arranca ni reinicia nada ni hace la precarga: antes hay que tener el año cargado (docs/monolito.md; para el distribuido,

@@ -219,11 +219,9 @@ una sola máquina).
   y `analitica`; migraciones únicas en `comun`; una base por backend en Docker con la misma
   configuración (`docker/postgres/postgresql.conf`).
 
-## 9. Decisiones abiertas
+## 9. Pendientes
 
 | Tema | Qué falta | Bloquea |
 |---|---|---|
 | Cambios del diagrama de despliegue (⚠) | Multiplicidad, broker replicado con ack, Observer por tópico con filtro de zona, interfaz de R7 hacia la COD, protocolos reales, FieldTerminal con Outbox | Informe (Fase 3) |
-| Análisis anual distribuido (R7) | Implementado y probado con la muestra (960 filas y críticos). Falta ejecutarlo con el archivo completo y medirlo (P7) | E5 |
-| Despliegue en varias máquinas | Endpoints y proxies ya se configuran por variable de entorno (`scripts/sala/`, [despliegue-sala.md](despliegue-sala.md)); falta probar la ejecución con varias máquinas y ssh | Mediciones en la sala |
-| Reparto del trabajo | Responsables en la tabla "Estado actual" de [AGENTS.md](../AGENTS.md) | Ambos backends |
+| Mediciones del distribuido | El monolito ya se midió en la sala 104M (`resultados/104m/monolito/`); faltan P1–P5 y P7 del distribuido ([guia-distribuido.md](guia-distribuido.md)) | Informe, sección 5 |

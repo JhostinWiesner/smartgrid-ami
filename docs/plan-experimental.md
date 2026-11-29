@@ -1,7 +1,7 @@
 # Plan experimental
 
-Pruebas P1–P6 que comparan el monolito con la arquitectura distribuida (sección 5.2 del informe). **P7 es el análisis anual
-R7 (Master-Worker)**: su definición está al final como **propuesta** pendiente de validar por quien la defina. Los escenarios de calidad E1–E6 están en
+Pruebas P1–P7 que comparan el monolito con la arquitectura distribuida (sección 5.2 del informe); P7 es el análisis anual R7
+(Master-Worker) y está al final. Los escenarios de calidad E1–E6 están en
 [arquitectura.md](arquitectura.md) §2; la comparación, en §7. Cómo se ejecutan: [pruebas-sala.md](pruebas-sala.md).
 
 ## Condiciones comunes
@@ -71,8 +71,9 @@ Se anotan aquí para que el informe las cite y se puedan cambiar sin tocar el c�
 | Saturación | Primer escalón en que el throughput crece menos de 5 % o la p95 de la latencia supera 1 s |
 | Recuperación | Primer instante en que la media móvil de 5 s vuelve al 90 % del throughput previo a la falla (promedio de los 30 s anteriores) |
 
-## P7 Análisis anual (R7, E5) — PROPUESTA pendiente de validar
-Definición propuesta para que la valide quien defina P7; el script ya existe ([pruebas-sala.md](pruebas-sala.md)) y es fácil de ajustar.
+## P7 Análisis anual (R7, E5)
+Se ejecuta con `scripts/pruebas/p7-analisis.sh` ([pruebas-sala.md](pruebas-sala.md); para el distribuido, los pasos en
+[guia-distribuido.md](guia-distribuido.md)). En el plan reducido, una repetición por configuración y sin la variante en una sola máquina.
 
 | Prueba | Escenario | Configuración | Qué se mide | Corridas |
 |---|---|---|---|---|

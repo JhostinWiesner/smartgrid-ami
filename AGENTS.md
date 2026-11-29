@@ -41,7 +41,8 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 - Contrato: [docs/contrato-datagrama.md](docs/contrato-datagrama.md) · Arquitectura: [docs/arquitectura.md](docs/arquitectura.md)
 - Simulador: [docs/simulador.md](docs/simulador.md) · Monolito: [docs/monolito.md](docs/monolito.md) ·
   Distribuido: [src/arquitectura-distribuida/README.md](src/arquitectura-distribuida/README.md) · Cliente E3: [docs/cliente-medicion.md](docs/cliente-medicion.md)
-- Salas: [despliegue](docs/despliegue-sala.md) · [plan experimental](docs/plan-experimental.md) · [pruebas](docs/pruebas-sala.md)
+- Salas: [despliegue](docs/despliegue-sala.md) · [plan experimental](docs/plan-experimental.md) · [pruebas](docs/pruebas-sala.md) ·
+  [guía del distribuido](docs/guia-distribuido.md) · resultados en `resultados/104m/`
 - Decisiones: [índice de ADR](docs/adr/README.md) (única fuente del listado) · [Calidad de datos](docs/calidad-datos.md)
 
 ## Estado actual (actualizar en cada PR)
@@ -53,5 +54,5 @@ Observer) y `arquitectura-distribuida` (con patrones). Proyecto de Ingeniería d
 | contratos-ice | Contratos Slice compartidos (Telemetry, StateObserver, Persistence; Analytics en esbozo) | Compartido | ZeroC Ice 3.7.10 (ADR 0017); necesita `slice2java` |
 | cliente-medicion | Cliente de E3 (8 pruebas en verde) | JhostinWiesner | Ver docs/cliente-medicion.md |
 | arquitectura-distribuida | Ingestion, Kafka, TelemetryProcessing, OperativeStorage y COD implementados; R7 (Analytics, Worker, DataWarehouse y ETL, ADR 0019) implementado y probado con la muestra: analytics 14 pruebas, worker 5, COD 23 | Alejandro Murillo | ZeroC Ice + Kafka (ADR 0011, 0017); ver src/arquitectura-distribuida/README.md |
-| scripts / pruebas | scripts/sala (despliegue), scripts/metricas, scripts/pruebas (P1–P6) y cliente-medicion (E3) | JhostinWiesner | Ver docs/despliegue-sala.md, plan-experimental.md y pruebas-sala.md; P2, P3, P5, P6 y multi-máquina sin probar |
-| docs / ADR | ADR 0000–0017 y contrato | JhostinWiesner | ADR 0011 aceptado (un broker en el laboratorio); contrato con la correspondencia Ice; ADR 0008 con el desempate por instante |
+| scripts / pruebas | scripts/sala (despliegue), scripts/metricas, scripts/pruebas (P1–P7) y cliente-medicion (E3) | JhostinWiesner | Ver docs/despliegue-sala.md, plan-experimental.md y pruebas-sala.md; P2, P3, P5, P6 y multi-máquina sin probar |
+| docs / ADR | ADR 0000–0019 y contrato | JhostinWiesner | ADR 0011 aceptado (un broker en el laboratorio); contrato con la correspondencia Ice; ADR 0008 con el desempate por instante |
