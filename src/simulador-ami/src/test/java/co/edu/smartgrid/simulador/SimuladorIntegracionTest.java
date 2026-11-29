@@ -42,9 +42,14 @@ class SimuladorIntegracionTest {
 
     private Simulador.Resultado correr(Opciones o, co.edu.smartgrid.simulador.transporte.Transporte t,
                                        AlmacenOutbox outbox) throws Exception {
+        return correr(o, t, outbox, Clock.systemUTC());
+    }
+
+    private Simulador.Resultado correr(Opciones o, co.edu.smartgrid.simulador.transporte.Transporte t,
+                                       AlmacenOutbox outbox, Clock reloj) throws Exception {
         try (RegistroEmitidos reg = new RegistroEmitidos(o.archivoRegistro(), false)) {
             return new Simulador(o, Datos.topologia(), CatalogoEventosCampo.porDefecto(), t, outbox, reg,
-                    Clock.systemUTC()).ejecutar();
+                    reloj).ejecutar();
         }
     }
 
@@ -81,12 +86,14 @@ class SimuladorIntegracionTest {
 
     @Test
     void mismaSemillaReproduceLosMismosDatos() throws Exception {
+        // Reloj fijo: con el reloj real, dos corridas seguidas que cruzan un límite de segundo tienen otros instantes
+        Clock reloj = Clock.fixed(java.time.Instant.parse("2027-01-15T08:00:00Z"), java.time.ZoneOffset.UTC);
         TransporteDePrueba a = new TransporteDePrueba();
         TransporteDePrueba b = new TransporteDePrueba();
         TransporteDePrueba c = new TransporteDePrueba();
-        correr(opciones("--duracion=90", "--escenario=eventos-mixtos", "--semilla=7", "--corrida=r1"), a);
-        correr(opciones("--duracion=90", "--escenario=eventos-mixtos", "--semilla=7", "--corrida=r1"), b);
-        correr(opciones("--duracion=90", "--escenario=eventos-mixtos", "--semilla=8", "--corrida=r1"), c);
+        correr(opciones("--duracion=90", "--escenario=eventos-mixtos", "--semilla=7", "--corrida=r1"), a, AlmacenOutbox.enMemoria(), reloj);
+        correr(opciones("--duracion=90", "--escenario=eventos-mixtos", "--semilla=7", "--corrida=r1"), b, AlmacenOutbox.enMemoria(), reloj);
+        correr(opciones("--duracion=90", "--escenario=eventos-mixtos", "--semilla=8", "--corrida=r1"), c, AlmacenOutbox.enMemoria(), reloj);
         assertThat(huella(a.datagramas())).isEqualTo(huella(b.datagramas()));
         assertThat(huella(a.datagramas())).isNotEqualTo(huella(c.datagramas()));
     }
