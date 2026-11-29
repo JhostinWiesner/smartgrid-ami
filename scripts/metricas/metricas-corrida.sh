@@ -54,6 +54,13 @@ IFS=, read -r filas con_persistido negativas < "$salida/.verificacion.txt"
 [ "$filas" = "$con_persistido" ] || fallar "Hay $((filas - con_persistido)) lecturas sin persistido_en"
 [ "$negativas" -eq 0 ] || aviso "$negativas lecturas con persistido_en < emitido_en: relojes desfasados entre el simulador y la base"
 
+# Desfase del reloj de la base respecto del simulador (config.env, medido al empezar la corrida): se resta de toda latencia
+# de procesamiento (persistido_en lo pone la base y emitido_en el simulador). Sin el dato (corridas anteriores) se usa 0.
+desfase_ms=""
+if [ -f "$base/config.env" ]; then desfase_ms="$(sed -n 's/^DESFASE_BD_MS=//p' "$base/config.env" | tail -1)"; fi
+case "$desfase_ms" in ""|*[!0-9.-]*) desfase_ms=0; aviso "Sin DESFASE_BD_MS en config.env: la latencia no se corrige por el reloj" ;;
+  *) info "Latencia corregida por el desfase del reloj de la base respecto del simulador: $desfase_ms ms" ;; esac
+
 # Calentamiento efectivo de la latencia: si la corrida dura menos que --descartar (P2 con --velocidad=0 dura segundos), se
 # usa toda la corrida, igual que el throughput en analizar.py; si no, latencia.csv y el histograma quedarían vacíos.
 duracion_bd="$(psql_bd -c "COPY (SELECT coalesce(floor(extract(epoch FROM max(persistido_en) - min(persistido_en))), 0)::int
@@ -77,7 +84,7 @@ psql_bd -c "COPY (
 # 2. latencia de procesamiento (persistido_en − emitido_en), sin los primeros $descartar_lat s
 psql_bd -c "COPY (
     WITH t0 AS (SELECT min(persistido_en) AS t FROM operacion.lectura),
-         m AS (SELECT extract(epoch FROM (persistido_en - emitido_en)) * 1000 AS ms
+         m AS (SELECT extract(epoch FROM (persistido_en - emitido_en)) * 1000 - $desfase_ms AS ms
                  FROM operacion.lectura, t0
                 WHERE persistido_en >= t0.t + make_interval(secs => $descartar_lat))
     SELECT count(*) AS n,
@@ -94,14 +101,14 @@ psql_bd -c "COPY (
            round(percentile_cont(0.95) WITHIN GROUP (ORDER BY ms)::numeric, 1) AS p95_ms,
            round(percentile_cont(0.99) WITHIN GROUP (ORDER BY ms)::numeric, 1) AS p99_ms,
            round(max(ms)::numeric, 1) AS max_ms
-      FROM (SELECT persistido_en, extract(epoch FROM (persistido_en - emitido_en)) * 1000 AS ms FROM operacion.lectura) l
+      FROM (SELECT persistido_en, extract(epoch FROM (persistido_en - emitido_en)) * 1000 - $desfase_ms AS ms FROM operacion.lectura) l
      GROUP BY 1 ORDER BY 1) TO STDOUT WITH (FORMAT csv, HEADER true)" > "$salida/latencia-por-segundo.csv"
 
 # 2c. histograma de latencia, sin los primeros $descartar_lat s (para la distribución y la curva acumulada). Rangos [desde, hasta)
 #     en ms; el último no tiene tope. Las latencias negativas (relojes desfasados) no entran, ya se avisó arriba.
 psql_bd -c "COPY (
     WITH t0 AS (SELECT min(persistido_en) AS t FROM operacion.lectura),
-         m AS (SELECT extract(epoch FROM (persistido_en - emitido_en)) * 1000 AS ms
+         m AS (SELECT extract(epoch FROM (persistido_en - emitido_en)) * 1000 - $desfase_ms AS ms
                  FROM operacion.lectura, t0
                 WHERE persistido_en >= t0.t + make_interval(secs => $descartar_lat)),
          e AS (SELECT ARRAY[0, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000, 60000]::float8[] AS b)
