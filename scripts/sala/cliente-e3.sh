@@ -33,6 +33,6 @@ esperar_http "$url/login" 30 "consola de $objetivo"
 construir :cliente-medicion:installDist
 salida="$DIR_SALIDAS/$corrida/e3"
 mkdir -p "$salida"
-export JAVA_OPTS="${JAVA_OPTS_SIMULADOR:--Xmx512m} -Duser.timezone=UTC"
+export JAVA_OPTS="${JAVA_OPTS_CLIENTE_E3:--Xmx1g} -Duser.timezone=UTC"   # aparte del simulador: corren juntos en P5
 exec "$REPO_DIR/src/cliente-medicion/build/install/cliente-medicion/bin/cliente-medicion" \
   "--backend=$objetivo" "--url=$url" "--salida=$salida" "--data=$REPO_DIR/data" "${extra[@]}"
