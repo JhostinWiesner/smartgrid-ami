@@ -19,3 +19,6 @@ spring:
 smartgrid:
   operative-storage:
     ice-endpoints: ${SMARTGRID_OPERATIVE_STORAGE_ICE_ENDPOINTS:tcp -h 0.0.0.0 -p 10003}
+    # Thread pool del servidor Ice (Ice.ThreadPool.Server): con 1 hilo se serializan las llamadas de todo Processing
+    ice-pool-size: ${SMARTGRID_ICE_POOL_SIZE:8}
+    ice-pool-size-max: ${SMARTGRID_ICE_POOL_SIZE_MAX:32}
