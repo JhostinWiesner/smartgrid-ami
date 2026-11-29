@@ -1,0 +1,16 @@
+fuente,elemento,metrica,valor
+vmstat,sistema,cpu_promedio_pct,0.0
+vmstat,sistema,cpu_maxima_pct,0
+vmstat,sistema,espera_es_promedio_pct,0.0
+vmstat,sistema,memoria_libre_minima_mb,386
+vmstat,sistema,muestras,64
+red,enp0s31f6,rx_promedio_mbps,0.0
+red,enp0s31f6,rx_maximo_mbps,0.1
+red,enp0s31f6,tx_promedio_mbps,0.0
+red,enp0s31f6,tx_maximo_mbps,0.2
+red,enp0s31f6,uso_maximo_pct,0.0
+red,enp5s0f1,rx_promedio_mbps,0.1
+red,enp5s0f1,rx_maximo_mbps,0.2
+red,enp5s0f1,tx_promedio_mbps,0.0
+red,enp5s0f1,tx_maximo_mbps,0.1
+red,enp5s0f1,uso_maximo_pct,0.0

@@ -1,0 +1,1 @@
+R7 OK: 960 filas dentro de ±0.01 y críticos ['T-102', 'T-115', 'T-205', 'T-308', 'T-412']

@@ -1,0 +1,4 @@
+instante,evento,detalle
+2026-11-29T19:17:53.190Z,CONFIGURADO,dist-p5-nominal-r1
+2026-11-29T19:18:00.380Z,INICIO_SIMULADOR,dist-p5-nominal-r1
+2026-11-29T19:23:00.743Z,FIN_SIMULADOR,codigo=0

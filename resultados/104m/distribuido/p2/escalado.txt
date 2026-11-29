@@ -1,0 +1,7 @@
+# escalado = máx(2 instancias de Processing) ÷ máx(1) − 1 (throughput medio sostenido, sin los primeros 20 s)
+throughput_max_1_instancia: 54559.0
+throughput_max_2_instancias: 54752.7
+escalado: 0.004  (+0% al duplicar)
+(medias) throughput_max_1_instancia: 54418.3
+(medias) throughput_max_2_instancias: 53316.2
+(medias) escalado: -0.020  (+-2% al duplicar)

@@ -1,0 +1,17 @@
+metrica,valor
+filas_registro,288000
+ids_distintos,288000
+filas_repetidas,0
+aceptados,288000
+duplicados,0
+rechazados,0
+SIN_CONFIRMAR,0
+en_bd,288000
+faltantes,0
+sin_confirmar_en_bd,0
+sin_confirmar_ausentes,0
+en_bd_no_emitidos,0
+rechazados_en_bd,0
+criticos_emitidos,0
+criticos_registrados,0
+criticos_repetidos,0
