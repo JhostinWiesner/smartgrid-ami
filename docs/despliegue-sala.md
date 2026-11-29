@@ -181,10 +181,11 @@ La cuenta `usuario` es **compartida con otros equipos**: no deje credenciales pe
    Si el puerto 22 hacia GitHub está bloqueado: `ssh://git@ssh.github.com:443/JhostinWiesner/smartgrid-ami.git`.
 3. **Chequeo previo de todas las máquinas**, desde 104m12: `scripts/sala/en-todas.sh --chequeo` (cada máquina con los
    puertos que abre su rol; deben estar libres, así que se corre con todo detenido).
-   El límite de desfase del reloj es de 20 ms en 104m12 (simulador), 104m03 y 104m16 (las bases): son los únicos relojes
-   que entran en las latencias (`emitido_en` y `persistido_en`), y 20 ms son menos del 5 % de las latencias medidas. Era de
-   10 ms, pero timesyncd oscila (la 104m12 llegó a 11,5 ms y detuvo una prueba) y sin sudo no se puede instalar chrony. En
-   las demás es de 25 ms (13-16 ms del NTP; ver `sala.env.104m`). El informe declara el error posible de la latencia.
+   El chequeo contra NTP tiene un límite de 50 ms: timesyncd oscila (la 104m12 llegó a 24 ms y detuvo dos corridas) y sin
+   sudo no se puede instalar chrony. Lo que importa para la latencia de procesamiento es el desfase entre el simulador y la
+   base: cada corrida lo mide por ssh (`desfase_ms` en `scripts/pruebas/lib-pruebas.sh`, error de una fracción de ms) y lo
+   guarda en `config.env` como `DESFASE_BD_MS` (latencia real ≈ medida − `DESFASE_BD_MS`). La latencia de E3 no depende
+   del reloj: el cliente de los operadores corre en la misma máquina que el simulador.
 
 ### En cada sesión (desde 104m12)
 `scripts/sala/en-todas.sh` ejecuta algo en todas las máquinas de `sala.env` y antepone a cada línea el nombre y los roles de

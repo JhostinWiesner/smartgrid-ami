@@ -125,12 +125,28 @@ esperar_drenado() {   # objetivo
 
 # ------------------------------------------------------------------------------------------------ registro de la corrida
 # escribir_config ARCHIVO clave=valor...: config.env de la corrida (instancias de cada nodo, configuración y commit de cada máquina)
+# desfase_ms IP: reloj de esa máquina menos el de esta, en ms. La máquina remota imprime su hora 5 veces por una sola
+# conexión ssh y aquí se anota la hora de llegada de cada línea; se toma la mayor diferencia (la de menor demora de ida,
+# una fracción de ms en la red interna). Corrige lo que el chequeo contra NTP no ve: el desfase ENTRE el simulador
+# (emitido_en) y la base (persistido_en), que es el que entra en la latencia de procesamiento.
+desfase_ms() {
+  local ip="$1"
+  if es_ip_local "$ip"; then echo "0.0"; return; fi
+  # shellcheck disable=SC2086
+  ssh $SSH_OPTS ${SSH_USUARIO:+$SSH_USUARIO@}"$ip" 'for i in 1 2 3 4 5; do date +%s%N; sleep 0.2; done' 2>/dev/null |
+    while read -r remoto; do echo $(( remoto - $(date +%s%N) )); done |
+    sort -n | tail -1 | awk '{ printf "%.1f", $1 / 1e6 }'
+}
+
 escribir_config() {
   local archivo="$1" impl="$2" nproc="$3" ning="$4"; shift 4
   local ip
   {
     echo "# $(instante_utc)"
     for par in "$@"; do echo "$par"; done
+    # desfase del reloj de la base respecto del simulador (esta máquina): latencia real ≈ medida − DESFASE_BD_MS
+    if [ "$impl" = "mono" ]; then ip="$IP_MONOLITO"; else ip="$IP_BD_DISTRIBUIDO"; fi
+    echo "DESFASE_BD_MS=$(desfase_ms "$ip" || echo "")"
     if [ "$impl" = "mono" ]; then
       echo "INSTANCIAS_MONOLITO=1"
       echo "INSTANCIAS_BROKER=0"; echo "INSTANCIAS_INGESTION=0"; echo "INSTANCIAS_PROCESSING=0"; echo "INSTANCIAS_COD=0"
