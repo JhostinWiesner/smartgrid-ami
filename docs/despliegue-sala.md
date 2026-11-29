@@ -41,7 +41,7 @@ simulador y la misma semilla. Cada instancia de Ingestion y de Processing tiene 
 En la sala 104M copie `scripts/sala/sala.env.104m` (ver "Equipos de la sala 104M"). En otra sala, copie
 `scripts/sala/sala.env.ejemplo` a `scripts/sala/sala.env` (no se versiona) y complete las IP de cada máquina, las
 listas `INGESTION` y `PROCESSING` y la configuración que se anota con cada corrida: `ICE_POOL_SIZE` / `ICE_POOL_SIZE_MAX`
-(`Ice.ThreadPool.Server.Size/SizeMax` de Ingestion y del monolito), `PROCESSING_CONCURRENCY`, `PROCESSING_PERSISTENCE_MODE`
+(`Ice.ThreadPool.Server.Size/SizeMax` de Ingestion, OperativeStorage y el monolito), `PROCESSING_CONCURRENCY`, `PROCESSING_PERSISTENCE_MODE`
 y `DB_POOL`. Todo endpoint y proxy llega a las aplicaciones por variable de entorno, que los scripts arman desde este
 archivo; nada queda fijo en `localhost`:
 
@@ -61,7 +61,7 @@ archivo; nada queda fijo en `localhost`:
 | `SMARTGRID_STATE_PUBLISHER_PROXIES` | COD | lista (separada por comas) de `StatePublisher` de cada Processing |
 | `SMARTGRID_COD_ICE_ENDPOINTS`, `SMARTGRID_COD_ICE_PUBLISHED_ENDPOINTS` | COD | endpoint Ice del observer y el que anuncia (con la IP del COD) |
 | `SMARTGRID_ICE_ENDPOINTS`, `SMARTGRID_ICE_POOL_SIZE`, `_SIZE_MAX` | monolito | endpoint Ice y thread pool |
-| `SMARTGRID_ICE_POOL_SIZE`, `_SIZE_MAX` | Ingestion | thread pool (`Ice.ThreadPool.Server`) |
+| `SMARTGRID_ICE_POOL_SIZE`, `_SIZE_MAX` | Ingestion, OperativeStorage | thread pool (`Ice.ThreadPool.Server`); sin él Ice usa un solo hilo y serializa las llamadas (en OperativeStorage, las de todo Processing) |
 
 ## Chequeo previo
 Cada script de rol lo corre antes de arrancar (`scripts/sala/chequeo-previo.sh` lo hace solo). Aborta si:
