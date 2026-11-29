@@ -1,0 +1,8 @@
+clave,valor
+estado,RECUPERADO
+throughput_previo,57656.63
+throughput_minimo,51425.20
+throughput_minimo_pct,89.19
+recuperacion_s,1
+instante_falla,2026-11-29T19:04:25.863Z
+nodo,processing-10001

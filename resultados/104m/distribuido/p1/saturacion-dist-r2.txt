@@ -1,0 +1,7 @@
+escalon,corrida,k,velocidad,carga_ofrecida_por_s,throughput_medio,latencia_p95_ms
+1,dist-p1-k100-v1-r2,100,1,2400,2489.5,1327
+2,dist-p1-k100-v10-r2,100,10,24000,24160.8,1274
+3,dist-p1-k100-v30-r2,100,30,72000,54456.0,58125
+4,dist-p1-k100-v60-r2,100,60,144000,53204.0,206502
+5,dist-p1-k100-v100-r2,100,100,240000,55458.0,389516
+saturacion: escalón 1 (corrida dist-p1-k100-v1-r2, k=100, velocidad=1, 2400 datagramas/s): la p95 (1327 ms) supera 1000 ms

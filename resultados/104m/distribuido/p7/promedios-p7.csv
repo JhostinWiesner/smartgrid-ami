@@ -1,0 +1,5 @@
+impl,trabajadores,corridas,duracion_media_s,aceleracion_vs_dist_1,eficiencia,aceleracion_vs_mono
+dist,1,1,372.18,1.0,1.0,1.17
+dist,2,1,264.67,1.41,0.7,1.65
+dist,4,1,233.03,1.6,0.4,1.87
+mono,1,1,436.68,,,
