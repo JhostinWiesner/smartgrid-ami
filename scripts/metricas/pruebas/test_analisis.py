@@ -175,6 +175,25 @@ class Recursos(unittest.TestCase):
             self.assertEqual(espera, [0, 5])
             self.assertEqual(min(mem), 500.0)
 
+    def test_red_en_mbps_y_uso_de_la_tarjeta(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "red.csv"), "w") as f:
+                f.write("instante,interfaz,velocidad_mbps,rx_bytes,tx_bytes\n"
+                        "2026-11-28T03:00:00.000Z,enp0s31f6,1000,0,0\n"
+                        "2026-11-28T03:00:01.000Z,enp0s31f6,1000,12500000,1250000\n"
+                        "2026-11-28T03:00:02.000Z,enp0s31f6,1000,25000000,2500000\n"
+                        "2026-11-28T03:00:01.000Z,enp3s0f0,-1,0,0\n")
+            r = recursos.resumen_red(os.path.join(d, "red.csv"))
+            vel, rx, tx = r["enp0s31f6"]
+            self.assertEqual(vel, 1000)
+            self.assertAlmostEqual(max(rx), 100.0)   # 12,5 MB en 1 s = 100 Mb/s
+            self.assertAlmostEqual(max(tx), 10.0)
+            recursos.main(d)
+            with open(os.path.join(d, "recursos-resumen.csv")) as f:
+                texto = f.read()
+            self.assertIn("red,enp0s31f6,uso_maximo_pct,10.0", texto)
+            self.assertNotIn("enp3s0f0", texto)
+
     def test_memoria_de_docker(self):
         self.assertAlmostEqual(recursos.parsear_mem("512MiB / 7.6GiB"), 512)
         self.assertAlmostEqual(recursos.parsear_mem("1.5GiB / 7.6GiB"), 1536)

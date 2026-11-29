@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Muestreo de recursos de ESTA máquina durante una corrida: vmstat, docker stats y pidstat (o ps) de los procesos de los
-# roles arrancados con scripts/sala. Córralo en cada máquina de la sala.
+# Muestreo de recursos de ESTA máquina durante una corrida: vmstat, docker stats, ps de los procesos de los roles arrancados
+# con scripts/sala y bytes por segundo de cada tarjeta de red física (cada segundo, de /proc/net/dev). Córralo en cada
+# máquina de la sala.
 # Uso: scripts/metricas/muestrear-recursos.sh iniciar  --corrida=NOMBRE [--intervalo=5]
 #      scripts/metricas/muestrear-recursos.sh detener  --corrida=NOMBRE      (detiene y escribe recursos-resumen.csv)
 #
-# Salida en DIR_SALIDAS/NOMBRE/recursos/<máquina>/: vmstat.log, docker-stats.csv, procesos.log y recursos-resumen.csv.
+# Salida en DIR_SALIDAS/NOMBRE/recursos/<máquina>/: vmstat.log, docker-stats.csv, procesos.log, red.csv y recursos-resumen.csv.
 # Sin vmstat (Windows/Git Bash) o sin Docker, esa parte se omite con un aviso.
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib-metricas.sh"
@@ -51,7 +52,18 @@ case "$accion" in
         ps -o pid=,pcpu=,rss= -p \"\$p\" 2>/dev/null | awk -v t=\"\$t\" -v r=\"\$(basename \"\$f\" .pid)\" '{print t\",\"r\",\"\$2\",\"\$3}'; done; \
       sleep $intervalo; done" >> "$carpeta/procesos.log" 2>/dev/null &
     echo $! >> "$pids"
-    info "Muestreo de recursos iniciado en $carpeta (cada ${intervalo}s)"
+    # red: bytes acumulados de cada tarjeta física (sin lo, docker, puentes ni veth), cada segundo, con su velocidad nominal
+    if [ -r /proc/net/dev ]; then
+      echo "instante,interfaz,velocidad_mbps,rx_bytes,tx_bytes" > "$carpeta/red.csv"
+      nohup bash -c "while true; do t=\$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ); \
+        awk -F'[: ]+' -v t=\"\$t\" 'NR > 2 { i = (\$1 == \"\") ? \$2 : \$1; o = (\$1 == \"\") ? 1 : 0; \
+          if (i ~ /^(lo|docker|br-|veth|zt)/) next; \
+          v = -1; f = \"/sys/class/net/\" i \"/speed\"; if ((getline v < f) <= 0) v = -1; close(f); \
+          print t \",\" i \",\" v \",\" \$(2 + o) \",\" \$(10 + o) }' /proc/net/dev; sleep 1; done" \
+        >> "$carpeta/red.csv" 2>/dev/null &
+      echo $! >> "$pids"
+    fi
+    info "Muestreo de recursos iniciado en $carpeta (cada ${intervalo}s; red cada 1 s)"
     ;;
   detener)
     [ -f "$pids" ] || fallar "No hay un muestreo iniciado en $carpeta"

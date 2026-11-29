@@ -25,6 +25,12 @@ def numero(r, clave, defecto=0.0):
         return defecto
 
 
+def carga_ofrecida(r, dispositivos_piloto=720):
+    """Datagramas/s promedio que ofrece el simulador: 720 · k dispositivos cada `intervalo` s simulados, a `velocidad`."""
+    intervalo = numero(r, "intervalo", 30.0) or 30.0
+    return dispositivos_piloto * numero(r, "k", 1.0) * numero(r, "velocidad", 1.0) / intervalo
+
+
 def saturacion(escalones, crecimiento_minimo=0.05, p95_ms=1000.0):
     """escalones: lista de dicts de resumen en orden de carga creciente. Devuelve (índice o None, motivo)."""
     for i, r in enumerate(escalones):
@@ -63,16 +69,17 @@ def main(argv=None):
 
     if a.orden == "saturacion":
         escalones = [leer_resumen(p) for p in a.resumenes]
-        print("escalon,corrida,k,throughput_medio,latencia_p95_ms")
+        print("escalon,corrida,k,velocidad,carga_ofrecida_por_s,throughput_medio,latencia_p95_ms")
         for i, r in enumerate(escalones):
-            print(f"{i + 1},{r.get('corrida', '')},{r.get('k', '')},{numero(r, 'throughput_medio'):.1f},"
-                  f"{numero(r, 'latencia_p95_ms'):.0f}")
+            print(f"{i + 1},{r.get('corrida', '')},{r.get('k', '')},{r.get('velocidad', '')},"
+                  f"{carga_ofrecida(r):.0f},{numero(r, 'throughput_medio'):.1f},{numero(r, 'latencia_p95_ms'):.0f}")
         i, motivo = saturacion(escalones, a.crecimiento_minimo, a.p95_ms)
         if i is None:
             print(f"saturacion: NO ({motivo})")
         else:
             r = escalones[i]
-            print(f"saturacion: escalón {i + 1} (corrida {r.get('corrida', '')}, k={r.get('k', '?')}): {motivo}")
+            print(f"saturacion: escalón {i + 1} (corrida {r.get('corrida', '')}, k={r.get('k', '?')}, "
+                  f"velocidad={r.get('velocidad', '?')}, {carga_ofrecida(r):.0f} datagramas/s): {motivo}")
     else:
         una = [leer_resumen(p) for p in a.una.split(",")]
         dos = [leer_resumen(p) for p in a.dos.split(",")]

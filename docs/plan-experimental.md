@@ -22,7 +22,7 @@ R7 (Master-Worker)**: su definición está al final como **propuesta** pendiente
 
 | Prueba | Escenario | Configuración | Qué se mide | Corridas |
 |---|---|---|---|---|
-| **P1 Escalones de carga** | E1 | `--k=10, 50, 100 --velocidad=1 --intervalo=30 --duracion=600`; distribuido en la configuración de referencia | Throughput por segundo, latencia de procesamiento p50/p95/p99, pérdida | 3 × 3 niveles × 2 impl. = 18 |
+| **P1 Escalones de carga** | E1 | `--k=100` y `--velocidad=1, 10, 30, 60, 100` (carga ofrecida 24 · k · v = 2.400, 24.000, 72.000, 144.000 y 240.000 datagramas/s), 120 s reales por escalón; distribuido en la configuración de referencia | Throughput por segundo, latencia de procesamiento p50/p95/p99, pérdida, tráfico de red y carga de saturación | 3 × 5 escalones × 2 impl. = 30 |
 | **P2 Saturación y escalado** | E1 | `--k=100 --velocidad=0` (lo más rápido posible); distribuido con 1 y con 2 instancias de processing (Ingestion fija en 1; solo se duplica si se satura antes, y queda anotado) | Throughput máximo sostenido, carga de saturación, escalado = máx(2) ÷ máx(1) − 1 | 3 × (monolito, distribuido con 1, distribuido con 2) = 9 |
 | **P3 Red inestable** | E2 | Corte de red de 30 s de los macromedidores de T-101, T-102 y T-103, y corte de 30 s del terminal CUAD-03, con señales críticas durante el corte; carga nominal | Entrega 100 %, duplicados 0, tiempo desde la recuperación hasta registrar lo retenido | 3 × 2 escenarios × 2 impl. = 12 |
 | **P4 Caída de un nodo** | E2, E6 | `--k=50`; a mitad de la corrida, SIGKILL al monolito o a una de las dos instancias de processing; el instante se marca en el archivo de eventos | Pérdida, throughput durante la falla, tiempo de recuperación, recepción aceptando lotes todo el tiempo, Last Gasp/TAMPER emitidos durante la falla registrados una vez | 3 × 2 impl. = 6 |
@@ -35,8 +35,10 @@ Se anotan aquí para que el informe las cite y se puedan cambiar sin tocar el c�
 
 | Tema | Decisión |
 |---|---|
+| P1, escalones de velocidad y no de k | En la 104M el monolito procesa ~160.000 lecturas/s (P2, 2026-11-28): con `--velocidad=1`, ni k = 100 (2.400/s) se acerca. Los escalones suben la velocidad del simulador con k = 100 fijo, así la carga ofrecida cruza la capacidad. La carga llega en ráfagas: los 720 · k dispositivos emiten juntos en cada tick, cada 30/v s reales |
+| P1, red | La carga más alta (240.000/s) se acerca a lo que da la red de 1 Gb/s: el muestreo de recursos guarda el tráfico de cada tarjeta (`red.csv`, `uso_maximo_pct` en `recursos-resumen.csv`). Si la red llega a ~90 % antes que el sistema se sature, el techo medido es la red y se declara así |
 | Carga nominal (P3, P5, P6) | El piloto: `--k=1`, 720 dispositivos, 24 datagramas/s, `--velocidad=1 --intervalo=30` |
-| Duración | P1, P4 y P5: 600 s; P3: 600 s (el corte va del segundo 60 al 90, `CORTE_SEG=30`); P2: 600 s simulados al máximo ritmo; P6: 900 s |
+| Duración | P1: 120 s reales por escalón (120 · v s simulados), descartando los primeros 20 s; P4 y P5: 600 s; P3: 600 s (el corte va del segundo 60 al 90, `CORTE_SEG=30`); P2: 3600 s simulados al máximo ritmo (8,64 millones de lecturas con k = 100: con 600 s el monolito terminaba en ~9 s y la ventana era muy corta); P6: 900 s |
 | Calentamiento | 60 s desde el primer dato persistido (`--descartar`); en P3 el corte empieza en el segundo 60 |
 | P2, duplicar Ingestion | Solo con `INGESTION_USADAS=2` y se anota en `config.env` (`ingestion_duplicada_por_saturacion`) |
 | P3, «tiempo desde la recuperación hasta registrar lo retenido» | Instante de recuperación = primera emisión + fin del corte (60 + `CORTE_SEG` = 90 s). Lecturas retenidas: emitidas antes de ese instante y persistidas después; reportes retenidos: registrados después. Tiempo = último registro − recuperación |

@@ -6,7 +6,7 @@
 # Uso: scripts/pruebas/p2-saturacion.sh [opciones comunes] [--ingestion-duplicada]
 #
 # Opciones comunes: --impl=mono|dist|ambas (por defecto ambas), --repeticiones=3, --rep-desde=1, --descartar=60,
-#   --duracion=S (600 simulados), --k=100, --espera-final=120, --sobrescribir
+#   --duracion=S (3600 simulados: 8,64 millones de lecturas, ~1 min real con el monolito), --k=100, --espera-final=120, --sobrescribir
 # Resultado: DIR_SALIDAS/<impl>-p2-<config>-r<n>/ (config: k100-max, k100-max-proc1, k100-max-proc2) y DIR_SALIDAS/p2/ con
 # corridas-p2.csv, promedios-p2.csv y escalado.txt.
 
@@ -22,7 +22,7 @@ for o in "${OPCIONES_PROPIAS[@]:-}"; do
     *) fallar "Opción desconocida: $o" ;;
   esac
 done
-k="${K_SOBRESCRITO:-100}"; duracion="${DUR_SOBRESCRITA:-600}"
+k="${K_SOBRESCRITO:-100}"; duracion="${DUR_SOBRESCRITA:-3600}"
 sufijo=""; [ "$ning" -gt 1 ] && sufijo="-ing2"
 
 for rep in $(repeticiones); do

@@ -15,8 +15,8 @@ Cómo ejecutar el [plan experimental](plan-experimental.md). Requisitos: [despli
 | `marcar-evento.sh` | Anota un instante a mano en `eventos.csv` |
 
 Opciones comunes: `--impl=mono|dist|ambas`, `--repeticiones`, `--rep-desde`, `--duracion`, `--velocidad`, `--k`, `--descartar`,
-`--espera-final`, `--sobrescribir`. Para probar en una máquina: `p1-escalones.sh --impl=mono --repeticiones=1 --niveles-k="1 2"
---duracion=120 --velocidad=10 --descartar=5`.
+`--espera-final`, `--sobrescribir`. Para probar en una máquina: `p1-escalones.sh --impl=mono --repeticiones=1 --k=2 --niveles-v="1 10"
+--duracion=30 --descartar=5` (en P1, `--duracion` son segundos reales por escalón).
 
 ## Resultados
 `DIR_SALIDAS/<impl>-<prueba>-<config>-r<n>/`: `config.env`, `eventos.csv`, `registro-emitidos.csv`, `metricas/` (`throughput.csv`,
