@@ -23,7 +23,9 @@ leer_opciones_prueba "$@"
 duracion="${DUR_SOBRESCRITA:-600}"; velocidad="${VEL_SOBRESCRITA:-1}"; k="${K_SOBRESCRITO:-1}"
 inicio=60; corte="${CORTE_SEG:-30}"
 [ "$corte" -ge 20 ] || fallar "CORTE_SEG debe ser al menos 20 (los eventos críticos van a los 70 y 75 s)"
-recuperacion=$((inicio + corte))
+# --recuperacion-seg se mide en segundos reales desde la primera emisión; los cortes van en segundos simulados.
+[ "$velocidad" != "0" ] || fallar "P3 necesita --velocidad mayor que 0 (con 0 el corte se resuelve al instante)"
+recuperacion="$(awk -v s=$((inicio + corte)) -v v="$velocidad" 'BEGIN { printf "%d", s / v }')"
 args_corte_red=(--sim="--corte-red=T-101,T-102,T-103@${inicio}+${corte}"
   --evento="TAMPER_ALARM@70:SM-0010" --evento="LAST_GASP@75:T-103+30")
 args_corte_terminal=(--evento="CORTE_TERMINAL@${inicio}:CUAD-03+${corte}"
