@@ -1,6 +1,6 @@
 # Distribuido: primera medición (OperativeStorage sin thread pool de Ice)
 
-Medición del 2026-11-29 en la sala 104M con el commit `5fea17f`/`43d3047`. En ese código `OperativeStorage` no configuraba
+Medición del 2026-11-29 en la sala 104M con el commit `43d3047`. En ese código `OperativeStorage` no configuraba
 `Ice.ThreadPool.Server.Size/SizeMax`; Ice usaba un solo hilo y serializaba las llamadas de persistencia de todo Processing. El
 defecto se corrigió en la PR #29 y se volvió a medir en `../distribuido-ice-mejorado/`.
 
