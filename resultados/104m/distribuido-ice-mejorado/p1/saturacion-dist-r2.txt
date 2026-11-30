@@ -1,0 +1,3 @@
+escalon,corrida,k,velocidad,carga_ofrecida_por_s,throughput_medio,latencia_p95_ms
+1,dist-p1-k100-v60-r2,100,60,144000,144030.8,498
+saturacion: NO (no satura en los escalones medidos)
