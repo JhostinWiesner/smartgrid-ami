@@ -727,3 +727,11 @@ quedaron incompletos por tiempos de espera de ssh; la causa del techo común a v
 hipótesis sin medir (una sola base PostgreSQL por implementación). Errores propios durante la sesión: `--repeticiones=N --rep-desde=M`
 corre N repeticiones desde M (se lanzaron corridas extra de diagnóstico, apartadas en `_diagnostico/` y fuera de los resultados) y un
 selector de procesos erróneo invalidó un primer muestreo.
+
+**Documentación de reproducción (misma fecha).** A partir de la pregunta del usuario sobre si el README permitía reproducir los
+experimentos y cargar el dataset: sección «Reproducir los experimentos» en el `README.md`, `src/simulador-ami/README.md` y
+«Cargar el dataset anual» en `docs/despliegue-sala.md`, con el comando de precarga del monolito que dio un compañero del equipo y los
+tiempos que constan en los logs de la sala (monolito 805,4 s y distribuido 811,9 s, 756.864.000 filas). Del origen del primer envío del CSV
+a 104m30 no hay registro; el texto solo afirma dónde está hoy. Error propio: una comprobación por ssh incluía leer las primeras líneas
+del CSV de 47 GB (regla 1 del proyecto); el sistema la bloqueó y no se repitió.
+
