@@ -11,7 +11,7 @@ Implementación distribuida de la solución Smart Grid AMI (alcance R4 y R7) bas
 | `ingestion` | `Ingestion` | JVM-17 puro + Ice | `TelemetryIngestorI`, `IngestionProxy`, `DatagramBatchValidator`, `IdempotentReceiver`, `KafkaEventProducer` |
 | `processing` | `TelemetryProcessing` | Spring Boot + Ice + Kafka | `TelemetryEventProcessor`, `Pipeline` (6 etapas), `PersistenceAPI` (JDBC/Ice), `NetworkStateCache`, `StatePublisher` |
 | `cod` | `COD` | Spring Boot + Tomcat + Ice | `MonitoringObserverI`, `SseEmitterManager` (SSE), `ConsoleController`, `EstadoController`, `UsersManagement` (`OrganizationDB`) |
-| `operative-storage` | `OperativeStorage` | Spring Boot + Ice + PostgreSQL | `PersistenceServiceI` expone `PersistenceAPI` como servant Ice sobre `catalogo` y `operacion` |
+| `operative-storage` | `OperativeStorage` | Spring Boot + Ice + PostgreSQL | `PersistenceServiceI` expone `PersistenceAPI` como servant Ice sobre `catalogo` y `operacion`; el thread pool de Ice se configura con `SMARTGRID_ICE_POOL_SIZE` y `_SIZE_MAX` (por defecto 8 y 32): con el valor por defecto de Ice (1 hilo) serializa las llamadas de todo Processing |
 | `analytics` | `Analytics` y `ETL-Ingestor` | Spring Boot + Ice + PostgreSQL (DataWarehouse) | `ReportsCoordinatorI` y `CoordinadorAnalisis` (reparto, plazos, idempotencia), `AnalisisServicio`, `ReportsServiceI`, `AnalisisRepository`; con el perfil `precarga`, `EtlIngestor` |
 | `worker` | `Worker` (AnalyticsWorker) | Java 17 puro + Ice + JDBC | `Worker` (bucle de tareas), `LectorJdbc` (cursor en streaming de la partición de un mes), `CoordinadorIce` |
 

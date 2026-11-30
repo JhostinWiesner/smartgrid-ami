@@ -1,4 +1,4 @@
-# Pruebas en las salas (orquestación P1–P6)
+# Pruebas en las salas (orquestación P1–P7)
 
 > **Para correr el distribuido paso a paso, ver [guia-distribuido.md](guia-distribuido.md).**
 
