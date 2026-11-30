@@ -700,3 +700,30 @@ la COD, espera, verifica contra la referencia y registra la duración), `verific
 ambos en el workflow. Probado contra una API de R7 de mentira (resultado correcto: OK; resultado alterado: DIFERENCIAS); **no se
 ejecutó contra los nodos reales ni se midió nada**. La definición de P7 en `plan-experimental.md` es una propuesta pendiente de validar.
 
+## 2026-11-29 — Despliegue y mediciones del distribuido en la sala 104M
+
+Trabajo sobre `main` y la guía de la sala 104M del equipo (`docs/despliegue-sala.md`, `docs/guia-distribuido.md`); un ensayo propio en
+la 205M se revirtió por completo a pedido del usuario para quedarse con un solo montaje. **Prueba corta:** reveló que `limpiar_bd`
+fallaba en una base recién creada (`schema "operacion" does not exist`, porque ningún nodo había aplicado las migraciones);
+`reiniciar-operacion.sql` ahora solo trunca si la tabla existe (PR #27). **Cadena P1 a P5 y P7 del distribuido** (resultados en
+`resultados/104m/distribuido/`, 0 pérdidas en todas): el distribuido se saturaba en unas 55.000 lect/s (el monolito, en 167.000) y
+duplicar Processing no mejoraba nada (+0,9 %).
+
+**Diagnóstico (hipótesis descartada y causa).** Primera hipótesis: la entrada (Ingestion, una instancia, pool de Ice de 8 a 32); se
+descartó midiendo: a v=60 el simulador emitió el 100 % de la carga ofrecida, todo se confirmó con p95 de 342 ms y Ingestion tenía hilos
+libres. El retraso se acumulaba en Kafka y las dos instancias de Processing mostraban tiempos por lote muy distintos (81 y 257 ms) con la
+CPU de todos los nodos casi libre. Una corrida con `PROCESSING_PERSISTENCE_MODE=jdbc` (una sola, no está en el repositorio) dio
+144.000 lect/s y 18,5 ms por lote, lo que ubicó el problema en el salto Processing → OperativeStorage por Ice. **Causa:**
+`OperativeStorageIceServer` no configuraba `Ice.ThreadPool.Server.Size/SizeMax`, Ice usa 1 hilo por defecto y serializaba las llamadas
+de todo Processing. **Corrección** (PR #29, con prueba): el pool se lee de `SMARTGRID_ICE_POOL_SIZE` y `_SIZE_MAX` (8 y 32, de
+`sala.env`) y `operative-storage.sh` los exporta. **Validación** en `resultados/104m/distribuido-ice-mejorado/` (2 repeticiones):
+v=60, 144.000 lect/s y p95 de 0,5 s (antes 53.000 y 206 s); v=100, 153.000 lect/s; P2 con 1 y 2 Processing, 99.000 y 152.000 (+54 %);
+P4, recuperación de 47,5 s sin pérdidas; P5 con carga alta, 100 % de la zona y E3 p95 de 0,49 s (antes 91 % y 8,3 s). Los datos base
+no se tocaron (609 checksums iguales antes y después, salidas en carpeta aparte). P3, P5 nominal y P7 no se repitieron: no dependen
+del cambio. **P6 no se ejecutó** por decisión del equipo; se reporta por conteo de componentes y líneas.
+
+**Límites declarados.** Dos repeticiones por configuración; la variante `jdbc` es una sola corrida; en la validación los `recursos/`
+quedaron incompletos por tiempos de espera de ssh; la causa del techo común a v=100 (≈150.000 a 168.000 lect/s en ambos) es una
+hipótesis sin medir (una sola base PostgreSQL por implementación). Errores propios durante la sesión: `--repeticiones=N --rep-desde=M`
+corre N repeticiones desde M (se lanzaron corridas extra de diagnóstico, apartadas en `_diagnostico/` y fuera de los resultados) y un
+selector de procesos erróneo invalidó un primer muestreo.

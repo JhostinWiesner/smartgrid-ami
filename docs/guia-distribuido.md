@@ -90,6 +90,11 @@ cadena:
 scripts/pruebas/p1-escalones.sh --impl=ambas --repeticiones=2 --niveles-v="150 200"
 ```
 
+> **Referencia de valores.** La primera medición del distribuido (`resultados/104m/distribuido/`) se hizo con OperativeStorage sin
+> thread pool de Ice configurado (1 hilo) y se saturaba en ~55.000 lect/s. Con el pool configurado (`resultados/104m/distribuido-ice-mejorado/`),
+> P1 en v = 60 da ~144.000 lect/s con p95 menor a 1 s y P2 escala ~54 % al duplicar Processing. Si una corrida nueva se aleja mucho de esto,
+> revisen primero que OperativeStorage corra el código con el pool.
+
 ## 3. P7, análisis anual (R7)
 
 El DataWarehouse de la 104m30 ya tiene el año precargado (756.864.000 filas en 811,9 s). Se mide con 1, 2 y 4 workers, una

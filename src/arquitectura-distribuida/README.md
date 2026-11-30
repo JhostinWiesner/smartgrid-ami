@@ -41,6 +41,7 @@ scripts de `scripts/sala/` las arman desde un `sala.env`; ver [docs/despliegue-s
    ```bash
    ./gradlew :arquitectura-distribuida:operative-storage:bootRun
    ```
+   Su thread pool de Ice se ajusta con `SMARTGRID_ICE_POOL_SIZE` y `SMARTGRID_ICE_POOL_SIZE_MAX` (8 y 32 por defecto).
 
 3. **Arrancar TelemetryProcessing:**
 
