@@ -187,6 +187,41 @@ La cuenta `usuario` es **compartida con otros equipos**: no deje credenciales pe
    guarda en `config.env` como `DESFASE_BD_MS` (latencia real ≈ medida − `DESFASE_BD_MS`). La latencia de E3 no depende
    del reloj: el cliente de los operadores corre en la misma máquina que el simulador.
 
+### Cargar el dataset anual (una sola vez)
+El archivo `telemetria_ami_piloto.csv` (47.345.864.645 bytes, 756.864.000 filas) lo entrega la asignatura y **no está en el repositorio**
+(ADR 0004): en la 205M está en 205m05 (solo lectura); en la 104M ya está en `/var/tmp/smartgrid-murillos-datos/`
+de **104m30** (DataWarehouse del distribuido) y de **104m16** (monolito). No lo abra ni lo copie a otra carpeta compartida: se lee solo
+con los programas de precarga (AGENTS.md, regla 1). `/var/tmp` se limpia solo, así que quien necesite repetir la carga debe comprobar que
+el archivo sigue ahí (`ls -l`) antes de empezar.
+
+Todo desde 104m12. La precarga se niega si la tabla ya tiene datos (para rehacerla: `PRECARGA_TRUNCAR=true` en el monolito o `--truncar` en
+el distribuido) y su tiempo se reporta aparte del análisis (ADR 0012).
+
+**Monolito (104m16).** Copia el CSV desde 104m30 (si falta) y lo carga con `COPY` en `analitica.lectura_historica`:
+```bash
+ssh -i ~/.ssh/id_smartgrid usuario@10.0.0.116
+mkdir -p /var/tmp/smartgrid-murillos-datos /var/tmp/smartgrid-murillos-logs
+rsync -P usuario@10.0.0.130:/var/tmp/smartgrid-murillos-datos/telemetria_ami_piloto.csv /var/tmp/smartgrid-murillos-datos/
+cd ~/smartgrid-ami-murillos
+nohup docker compose -f docker/monolito/docker-compose.yml run --rm   -e SPRING_PROFILES_ACTIVE=precarga -e TELEMETRIA_CSV=/telemetria/telemetria_ami_piloto.csv   -v /var/tmp/smartgrid-murillos-datos:/telemetria:ro app   > /var/tmp/smartgrid-murillos-logs/precarga-mono-$(date +%Y%m%dT%H%M).log 2>&1 &
+tail -f /var/tmp/smartgrid-murillos-logs/precarga-mono-*.log      # al final: PRECARGA OK: 756864000 filas, <s> s
+```
+104m16 no tiene la llave `id_smartgrid` (solo la de GitHub), así que `rsync` pide la contraseña de `usuario` (no la escriba en archivos) o se
+conecta con `ssh -A` y agente. Si el CSV ya está en 104m16, omita el `rsync`. `docker compose run` levanta solo la base (`db`, servicio del que depende `app`), así que no hace falta arrancar antes el monolito.
+
+**Distribuido (104m30).** El CSV ya está en la misma máquina de la base:
+```bash
+ssh -i ~/.ssh/id_smartgrid usuario@10.0.0.130
+cd ~/smartgrid-ami-murillos
+scripts/sala/datawarehouse.sh                                       # PostgreSQL del DataWarehouse (5435), si no está arriba
+nohup scripts/sala/precarga-distribuido.sh /var/tmp/smartgrid-murillos-datos/telemetria_ami_piloto.csv   > /var/tmp/smartgrid-murillos-logs/precarga-distribuido-$(date +%Y%m%dT%H%M).log 2>&1 &
+```
+**Tiempos medidos (2026-11-29, 104M):** monolito 805,4 s y distribuido 811,9 s, ambos con `PRECARGA OK: 756864000 filas`. Una cifra distinta
+de filas es un fallo, no un caso para seguir.
+
+**Al terminar el proyecto**, borre el CSV de ambas máquinas (`rm /var/tmp/smartgrid-murillos-datos/telemetria_ami_piloto.csv`): son 47 GB
+en una cuenta compartida.
+
 ### En cada sesión (desde 104m12)
 `scripts/sala/en-todas.sh` ejecuta algo en todas las máquinas de `sala.env` y antepone a cada línea el nombre y los roles de
 la máquina (`--lista` muestra la asignación).
